@@ -3,6 +3,7 @@ import {
   AlertCircle,
   ArrowRight,
   CheckCircle2,
+  FileText,
   Globe,
   Loader2,
   RotateCcw,
@@ -118,7 +119,7 @@ export function HomeView({
       <section className="on-dark masthead-surface relative overflow-hidden">
         <div className="spectrum-rule" aria-hidden="true" />
         <div className="hero-grid-pattern">
-          <div className="max-w-6xl mx-auto px-5 pt-7 pb-16 md:px-10 md:pt-8 md:pb-20 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+          <div className="max-w-6xl mx-auto px-5 pt-6 pb-10 sm:pt-7 sm:pb-12 lg:pt-8 lg:pb-20 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-center">
             <div className="lg:col-span-7 space-y-4">
               <p className="text-xs font-semibold tracking-[0.08em] text-teal-300">
                 Requirement clarification workspace
@@ -143,15 +144,7 @@ export function HomeView({
               </div>
             </div>
 
-            <div className="lg:col-span-5 flex flex-col items-center lg:items-end gap-3.5">
-              <button
-                type="button"
-                onClick={onExploreDemo}
-                className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold rounded-xl bg-gradient-to-r from-indigo-600/90 to-teal-600/90 text-white hover:from-indigo-600 hover:to-teal-600 border border-white/25 shadow-lg transition-all transform hover:-translate-y-0.5 whitespace-nowrap"
-              >
-                <Sparkles className="w-4 h-4 text-teal-200" aria-hidden="true" />
-                <span>Explore Demo Mode (Instant Preview)</span>
-              </button>
+            <div className="hidden lg:flex lg:col-span-5 items-center justify-end">
               <WorkflowIllustration />
             </div>
           </div>
@@ -159,7 +152,7 @@ export function HomeView({
       </section>
 
       {/* Main workspace column overlapping hero edge */}
-      <div className="max-w-6xl mx-auto px-5 md:px-10 -mt-8 md:-mt-10 pb-14 space-y-10 relative z-10">
+      <div className="max-w-6xl mx-auto px-5 md:px-10 -mt-6 sm:-mt-8 lg:-mt-10 pb-14 space-y-8 lg:space-y-10 relative z-10">
         {apiConfigured === false && (
           <div
             role="alert"
@@ -226,13 +219,16 @@ export function HomeView({
           className="composer-sheet overflow-hidden"
         >
           <div className="px-5 md:px-7 py-4 bg-gradient-to-r from-slate-50 via-white to-indigo-50/35 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-3">
-            <label
-              id="request-input-label"
-              htmlFor="client-request-input"
-              className="text-sm font-semibold text-slate-900"
-            >
-              Original client project request
-            </label>
+            <div className="flex items-center gap-2">
+              <FileText className="w-4 h-4 text-indigo-600 shrink-0" aria-hidden="true" />
+              <label
+                id="request-input-label"
+                htmlFor="client-request-input"
+                className="text-sm font-semibold text-slate-900"
+              >
+                Original client project request
+              </label>
+            </div>
             <span
               className={`text-xs font-mono tabular-nums ${
                 isTooLong ? 'text-red-700 font-semibold' : 'text-slate-500'
@@ -253,11 +249,11 @@ export function HomeView({
                 onChangeRequestText(e.target.value);
               }}
               disabled={isAnalyzing}
-              rows={10}
+              rows={8}
               placeholder="Paste the client's email, chat message, or project notes in English, Tamil, Hindi, Telugu, Malayalam, or Kannada..."
               aria-describedby="client-request-help"
               aria-invalid={isTooShort || isTooLong}
-              className="input-field w-full bg-[#f9fafc] px-4 py-3.5 text-[15px] leading-[1.72] focus:bg-white disabled:opacity-60 disabled:cursor-not-allowed resize-y min-h-[230px]"
+              className="input-field w-full bg-[#f9fafc] px-4 py-3.5 text-[15px] leading-[1.72] focus:bg-white disabled:opacity-60 disabled:cursor-not-allowed resize-y min-h-[160px] sm:min-h-[200px] lg:min-h-[230px]"
             />
 
             {trimmedLength > 0 && (
@@ -408,6 +404,11 @@ export function HomeView({
             )}
           </div>
         </section>
+
+        {/* Mobile & Tablet: Existing illustration positioned after the request workflow */}
+        <div className="lg:hidden flex justify-center py-2 overflow-hidden">
+          <WorkflowIllustration />
+        </div>
 
         {/* Active session quick resume — flat architectural strip */}
         {analysis && !isAnalyzing && (

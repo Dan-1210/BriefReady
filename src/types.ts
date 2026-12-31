@@ -58,6 +58,8 @@ export interface ClarificationQuestion {
   relatedItem: string | null;
   resolved: boolean;
   clientAnswer: string;
+  confirmedAnswer?: string | null;
+  confirmedAt?: string | null;
 }
 
 export interface ProjectBrief {
@@ -102,6 +104,12 @@ export interface ValidationSummary {
   notes: string[];
 }
 
+export interface AnalysisBaseline {
+  requirements: RequirementItem[];
+  projectBrief: ProjectBrief;
+  deliverablesChecklist?: DeliverableChecklistItem[];
+}
+
 export interface AnalysisResult {
   suggestedTitle: string;
   requirements: RequirementItem[];
@@ -114,6 +122,7 @@ export interface AnalysisResult {
   detectedLanguage?: LanguageCode;
   outputLanguage?: LanguageCode;
   requestedOutputLanguage?: OutputLanguagePreference;
+  baseline?: AnalysisBaseline;
 }
 
 export interface DraftRecord {

@@ -45,6 +45,7 @@ import { DeliverablesView } from './components/DeliverablesView';
 import { DraftsView } from './components/DraftsView';
 import { ECOMMERCE_DEMO_ANALYSIS, ECOMMERCE_DEMO_REQUEST } from './lib/demoData';
 import { Sparkles } from 'lucide-react';
+import { confirmClarificationAnswer, withdrawClarificationAnswer } from './lib/propagation';
 
 interface NavItem {
   id: WorkspaceSection;
@@ -235,7 +236,13 @@ export default function App() {
   function handleExploreDemo() {
     setIsDemoMode(true);
     setOriginalRequest(ECOMMERCE_DEMO_REQUEST);
-    setAnalysis(ECOMMERCE_DEMO_ANALYSIS);
+    const demoClone: AnalysisResult = JSON.parse(JSON.stringify(ECOMMERCE_DEMO_ANALYSIS));
+    demoClone.baseline = {
+      requirements: JSON.parse(JSON.stringify(ECOMMERCE_DEMO_ANALYSIS.requirements)),
+      projectBrief: JSON.parse(JSON.stringify(ECOMMERCE_DEMO_ANALYSIS.projectBrief)),
+      deliverablesChecklist: JSON.parse(JSON.stringify(ECOMMERCE_DEMO_ANALYSIS.deliverablesChecklist ?? [])),
+    };
+    setAnalysis(demoClone);
     setDraftTitle(ECOMMERCE_DEMO_ANALYSIS.suggestedTitle);
     setHasUnsavedChanges(false);
     setAnalysisError(null);
@@ -360,6 +367,14 @@ export default function App() {
 
   function handleUpdateQuestions(items: ClarificationQuestion[]) {
     updateAnalysis((prev) => ({ ...prev, clarificationQuestions: items }));
+  }
+
+  function handleConfirmAnswer(questionId: string, answer: string) {
+    updateAnalysis((prev) => confirmClarificationAnswer(prev, questionId, answer));
+  }
+
+  function handleWithdrawAnswer(questionId: string) {
+    updateAnalysis((prev) => withdrawClarificationAnswer(prev, questionId));
   }
 
   function handleUpdateBrief(brief: ProjectBrief) {
@@ -618,8 +633,8 @@ export default function App() {
 
       {/* Main Column */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="sticky top-0 z-20 h-15 bg-white border-b border-slate-200/90 px-4 md:px-8 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
+        <header className="sticky top-0 z-20 h-15 bg-white border-b border-slate-200/90 px-3.5 sm:px-4 md:px-8 flex items-center justify-between gap-2 sm:gap-4">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
@@ -633,7 +648,7 @@ export default function App() {
                 {currentGroupLabel}
               </span>
               <span aria-hidden="true" className="hidden sm:inline text-slate-300 shrink-0">/</span>
-              <span className="font-semibold text-slate-900 whitespace-nowrap shrink-0">
+              <span className="font-semibold text-slate-900 truncate">
                 {currentNavItem.label}
               </span>
               {analysis && draftTitle.trim() && activeSection !== 'home' && activeSection !== 'drafts' && (
@@ -647,8 +662,8 @@ export default function App() {
             </div>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
-            {isDemoMode && (
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            {isDemoMode ? (
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-800 text-xs font-semibold whitespace-nowrap shadow-sm">
                 <Sparkles className="w-3.5 h-3.5 text-indigo-600 shrink-0" aria-hidden="true" />
                 <span>DEMO MODE</span>
@@ -663,6 +678,17 @@ export default function App() {
                   Exit
                 </button>
               </div>
+            ) : (
+              <button
+                type="button"
+                onClick={handleExploreDemo}
+                title="Explore Demo Mode (Instant Preview)"
+                aria-label="Explore Demo Mode"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-gradient-to-r from-indigo-600 to-teal-600 hover:from-indigo-700 hover:to-teal-700 text-white text-xs font-semibold shadow-2xs transition-all whitespace-nowrap shrink-0"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-teal-200 shrink-0" aria-hidden="true" />
+                <span>Demo</span>
+              </button>
             )}
             {saveFeedback && (
               <span
@@ -688,10 +714,11 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleSaveDraft}
-                className="btn-secondary inline-flex items-center gap-1.5 px-3.5 py-1.5 text-sm font-medium whitespace-nowrap shrink-0"
+                className="btn-secondary inline-flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 text-xs sm:text-sm font-medium whitespace-nowrap shrink-0"
               >
-                <Save className="w-4 h-4 text-slate-500" aria-hidden="true" />
-                <span>{activeDraftId ? 'Update draft' : 'Save draft'}</span>
+                <Save className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-500" aria-hidden="true" />
+                <span className="hidden sm:inline">{activeDraftId ? 'Update draft' : 'Save draft'}</span>
+                <span className="sm:hidden">{activeDraftId ? 'Update' : 'Save'}</span>
               </button>
             )}
           </div>
@@ -752,6 +779,8 @@ export default function App() {
               title={draftTitle}
               analysis={analysis}
               onUpdateQuestions={handleUpdateQuestions}
+              onConfirmAnswer={handleConfirmAnswer}
+              onWithdrawAnswer={handleWithdrawAnswer}
               onGoToHome={() => navigateTo('home')}
             />
           )}

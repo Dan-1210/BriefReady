@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react';
 import {
   AlertCircle,
+  AlertTriangle,
   ArrowRight,
   Check,
   Edit2,
   HelpCircle,
   Minus,
   Plus,
+  RotateCcw,
   Trash2,
   X,
 } from 'lucide-react';
@@ -23,6 +25,8 @@ interface QuestionsViewProps {
   title: string;
   analysis: AnalysisResult | null;
   onUpdateQuestions: (items: ClarificationQuestion[]) => void;
+  onConfirmAnswer?: (questionId: string, answer: string) => void;
+  onWithdrawAnswer?: (questionId: string) => void;
   onGoToHome: () => void;
 }
 
@@ -55,6 +59,8 @@ export function QuestionsView({
   title,
   analysis,
   onUpdateQuestions,
+  onConfirmAnswer,
+  onWithdrawAnswer,
   onGoToHome,
 }: QuestionsViewProps) {
   const [filter, setFilter] = useState<FilterMode>('All');
@@ -62,6 +68,9 @@ export function QuestionsView({
   const [draftEdit, setDraftEdit] = useState<ClarificationQuestion | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [addingNew, setAddingNew] = useState(false);
+  const [editingAnswerId, setEditingAnswerId] = useState<string | null>(null);
+  const [draftAnswerText, setDraftAnswerText] = useState<string>('');
+  const [confirmWithdrawId, setConfirmWithdrawId] = useState<string | null>(null);
   const [newQuestion, setNewQuestion] = useState({
     question: '',
     priority: 'High' as QuestionPriority,
@@ -596,18 +605,186 @@ export function QuestionsView({
                   </div>
                 </div>
 
-                <div className="pl-8">
-                  <label htmlFor={`answer-${q.id}`} className="sr-only">
-                    Client answer for {q.question}
-                  </label>
-                  <input
-                    id={`answer-${q.id}`}
-                    type="text"
-                    value={q.clientAnswer}
-                    onChange={(e) => updateAnswer(q.id, e.target.value)}
-                    placeholder="Record the client's answer here once confirmed..."
-                    className="input-field w-full max-w-2xl bg-[#f9fafc] px-3.5 py-2 text-sm focus:bg-white"
-                  />
+                {/* Clarification Answer Management Section */}
+                <div className="pl-8 pt-1">
+                  {q.confirmedAnswer && editingAnswerId !== q.id ? (
+                    <div className="rounded-xl border border-teal-200/90 bg-teal-50/70 p-3.5 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-teal-600 text-white shadow-xs">
+                            <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>Confirmed Answer</span>
+                          </span>
+                          <span className="text-xs text-teal-800 font-medium hidden sm:inline">
+                            Synchronized with Requirement Analysis & Project Brief
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingAnswerId(q.id);
+                              setDraftAnswerText(q.confirmedAnswer ?? q.clientAnswer ?? '');
+                              setConfirmWithdrawId(null);
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-white border border-teal-300 text-teal-800 hover:bg-teal-50 shadow-xs transition-colors"
+                          >
+                            <Edit2 className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>Edit Answer</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setConfirmWithdrawId(q.id);
+                              setEditingAnswerId(null);
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg bg-white border border-slate-300 text-slate-700 hover:text-red-700 hover:border-red-300 hover:bg-red-50/60 shadow-xs transition-colors"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>Withdraw</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="rounded-lg bg-white/95 p-3 border border-teal-100 flex items-start justify-between gap-3 shadow-xs">
+                        <div className="space-y-0.5">
+                          <p className="text-xs font-medium text-slate-500">Confirmed client response:</p>
+                          <p className="text-sm font-semibold text-slate-900 leading-relaxed">
+                            &ldquo;{q.confirmedAnswer}&rdquo;
+                          </p>
+                        </div>
+                        {q.confirmedAt && (
+                          <span className="text-[11px] font-mono text-slate-400 shrink-0 tabular-nums">
+                            {new Date(q.confirmedAt).toLocaleDateString()}
+                          </span>
+                        )}
+                      </div>
+
+                      {confirmWithdrawId === q.id && (
+                        <div className="rounded-lg border border-red-200 bg-red-50 p-3.5 text-xs text-red-950 space-y-2 mt-2">
+                          <div className="flex items-start gap-2.5">
+                            <AlertTriangle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" aria-hidden="true" />
+                            <div className="space-y-1">
+                              <p className="font-semibold text-red-900">Withdraw this confirmed answer?</p>
+                              <p className="text-red-800 leading-relaxed">
+                                This will reverse all changes introduced by this answer. The corresponding requirement and Project Brief section will be restored to their original unconfirmed wording.
+                              </p>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2 pt-1 pl-6">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (onWithdrawAnswer) {
+                                  onWithdrawAnswer(q.id);
+                                }
+                                setConfirmWithdrawId(null);
+                              }}
+                              className="px-3 py-1.5 rounded-lg bg-red-700 text-white font-semibold hover:bg-red-800 transition-colors shadow-xs"
+                            >
+                              Confirm Withdrawal
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmWithdrawId(null)}
+                              className="btn-secondary px-3 py-1.5 font-medium"
+                            >
+                              Keep Answer
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  ) : editingAnswerId === q.id ? (
+                    <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-3.5 space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold text-indigo-900 flex items-center gap-1.5">
+                          <Edit2 className="w-3.5 h-3.5 text-indigo-700" aria-hidden="true" />
+                          <span>Edit Confirmed Answer</span>
+                        </span>
+                        <span className="text-[11.5px] text-indigo-700 font-medium">
+                          Saving will immediately update Project Brief & Requirements
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <input
+                          type="text"
+                          value={draftAnswerText}
+                          onChange={(e) => setDraftAnswerText(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              if (draftAnswerText.trim() && onConfirmAnswer) {
+                                onConfirmAnswer(q.id, draftAnswerText.trim());
+                                setEditingAnswerId(null);
+                              }
+                            }
+                          }}
+                          placeholder="Enter updated client answer..."
+                          className="input-field flex-1 max-w-xl bg-white px-3.5 py-2 text-sm focus:bg-white"
+                          autoFocus
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (draftAnswerText.trim() && onConfirmAnswer) {
+                              onConfirmAnswer(q.id, draftAnswerText.trim());
+                              setEditingAnswerId(null);
+                            }
+                          }}
+                          disabled={!draftAnswerText.trim()}
+                          className="btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold whitespace-nowrap shadow-xs"
+                        >
+                          <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Save & Reconfirm</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingAnswerId(null)}
+                          className="btn-secondary px-3 py-2 text-xs font-medium"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label htmlFor={`answer-${q.id}`} className="sr-only">
+                        Client answer for {q.question}
+                      </label>
+                      <input
+                        id={`answer-${q.id}`}
+                        type="text"
+                        value={q.clientAnswer}
+                        onChange={(e) => updateAnswer(q.id, e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            if (onConfirmAnswer && q.clientAnswer.trim()) {
+                              onConfirmAnswer(q.id, q.clientAnswer.trim());
+                            }
+                          }
+                        }}
+                        placeholder="Enter client's clarification answer..."
+                        className="input-field flex-1 max-w-xl bg-[#f9fafc] px-3.5 py-2 text-sm focus:bg-white"
+                      />
+                      {onConfirmAnswer && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (q.clientAnswer.trim()) {
+                              onConfirmAnswer(q.id, q.clientAnswer.trim());
+                            }
+                          }}
+                          disabled={!q.clientAnswer.trim()}
+                          className="btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold whitespace-nowrap shrink-0 shadow-xs"
+                        >
+                          <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Confirm Answer</span>
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
             );

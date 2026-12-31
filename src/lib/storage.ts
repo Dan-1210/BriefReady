@@ -61,6 +61,8 @@ function sanitizeAnalysisEntities(analysis: AnalysisResult): AnalysisResult {
           rationale: cleanStr(q.rationale),
           relatedItem: cleanNullable(q.relatedItem),
           clientAnswer: cleanStr(q.clientAnswer ?? ''),
+          confirmedAnswer: q.confirmedAnswer ? cleanStr(q.confirmedAnswer) : null,
+          confirmedAt: q.confirmedAt ? cleanStr(q.confirmedAt) : null,
         }))
       : [],
     projectBrief: {
@@ -91,6 +93,45 @@ function sanitizeAnalysisEntities(analysis: AnalysisResult): AnalysisResult {
     outputLanguage: normalizeLanguageCode(analysis.outputLanguage) ?? undefined,
     requestedOutputLanguage: analysis.requestedOutputLanguage
       ? normalizeOutputLanguagePreference(analysis.requestedOutputLanguage)
+      : undefined,
+    baseline: analysis.baseline
+      ? {
+          requirements: Array.isArray(analysis.baseline.requirements)
+            ? analysis.baseline.requirements.map((r) => ({
+                ...r,
+                title: cleanStr(r.title),
+                detail: cleanStr(r.detail),
+                evidence: cleanNullable(r.evidence),
+                reviewReason: cleanNullable(r.reviewReason),
+              }))
+            : [],
+          projectBrief: {
+            overview: cleanStr(analysis.baseline.projectBrief?.overview ?? 'To be confirmed'),
+            objectives: cleanArr(analysis.baseline.projectBrief?.objectives),
+            confirmedRequirements: cleanArr(analysis.baseline.projectBrief?.confirmedRequirements),
+            featuresAndFunctionality: cleanArr(
+              analysis.baseline.projectBrief?.featuresAndFunctionality
+            ),
+            deliverables: cleanArr(analysis.baseline.projectBrief?.deliverables),
+            technicalRequirements: cleanArr(analysis.baseline.projectBrief?.technicalRequirements),
+            constraints: cleanArr(analysis.baseline.projectBrief?.constraints),
+            timelineAndDeadlines: cleanStr(
+              analysis.baseline.projectBrief?.timelineAndDeadlines ?? 'To be confirmed'
+            ),
+            responsibilities: cleanArr(analysis.baseline.projectBrief?.responsibilities),
+            unresolvedDecisions: cleanArr(analysis.baseline.projectBrief?.unresolvedDecisions),
+            suggestions: cleanArr(analysis.baseline.projectBrief?.suggestions),
+          },
+          deliverablesChecklist: Array.isArray(analysis.baseline.deliverablesChecklist)
+            ? analysis.baseline.deliverablesChecklist.map((d) => ({
+                ...d,
+                title: cleanStr(d.title),
+                description: cleanStr(d.description),
+                evidence: cleanNullable(d.evidence),
+                reviewReason: d.reviewReason ? cleanStr(d.reviewReason) : null,
+              }))
+            : [],
+        }
       : undefined,
   };
 }
