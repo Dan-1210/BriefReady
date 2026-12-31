@@ -239,7 +239,7 @@ export default function App() {
     setDraftTitle(ECOMMERCE_DEMO_ANALYSIS.suggestedTitle);
     setHasUnsavedChanges(false);
     setAnalysisError(null);
-    setActiveSection('requirements');
+    setActiveSection('original');
     flashSaveFeedback('Demo Mode loaded');
   }
 
