@@ -43,37 +43,21 @@ export function formatProjectBriefText(title: string, brief: ProjectBrief): stri
 }
 
 export function formatQuestionsText(
-  title: string,
+  _title: string,
   questions: ClarificationQuestion[],
-  includeResolved = false
+  includeResolved = true
 ): string {
   const list = includeResolved ? questions : questions.filter((q) => !q.resolved);
-  if (list.length === 0) {
-    return 'No open clarification questions.';
+  const actualQuestions = list.map((q) => q.question.trim()).filter(Boolean);
+  if (actualQuestions.length === 0) {
+    return 'No clarification questions.';
   }
 
-  const lines: string[] = [
-    `${title.trim() || 'Project'} — Clarification Questions`,
-    '',
-  ];
+  return actualQuestions.map((question, idx) => `${idx + 1}. ${question}`).join('\n');
+}
 
-  (['High', 'Medium', 'Low'] as const).forEach((priority) => {
-    const group = list.filter((q) => q.priority === priority);
-    if (group.length === 0) return;
-    lines.push(`${priority} Priority`);
-    group.forEach((q, idx) => {
-      lines.push(`${idx + 1}. ${q.question} [${q.impactArea}]`);
-      if (q.rationale) {
-        lines.push(`   Why it matters: ${q.rationale}`);
-      }
-      if (q.clientAnswer.trim()) {
-        lines.push(`   Client answer: ${q.clientAnswer.trim()}`);
-      }
-    });
-    lines.push('');
-  });
-
-  return lines.join('\n').trim();
+export function formatSingleQuestionText(q: ClarificationQuestion): string {
+  return q.question.trim();
 }
 
 export function formatChecklistText(

@@ -1,12 +1,22 @@
 import { useMemo, useState } from 'react';
-import { ArrowRight, Check, Edit2, Plus, Trash2, X } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowRight,
+  Check,
+  Edit2,
+  HelpCircle,
+  Minus,
+  Plus,
+  Trash2,
+  X,
+} from 'lucide-react';
 import type {
   AnalysisResult,
   ClarificationQuestion,
   ImpactArea,
   QuestionPriority,
 } from '../types';
-import { formatQuestionsText } from '../lib/formatters';
+import { formatQuestionsText, formatSingleQuestionText } from '../lib/formatters';
 import { CopyButton } from './CopyButton';
 
 interface QuestionsViewProps {
@@ -22,10 +32,23 @@ const PRIORITY_RANK: Record<QuestionPriority, number> = { High: 0, Medium: 1, Lo
 
 type FilterMode = 'All' | 'Open' | 'Resolved' | QuestionPriority;
 
-function priorityTextColor(priority: QuestionPriority): string {
-  if (priority === 'High') return 'text-red-700';
-  if (priority === 'Medium') return 'text-amber-700';
-  return 'text-slate-600';
+function priorityMeta(priority: QuestionPriority) {
+  if (priority === 'High') {
+    return {
+      textClass: 'text-red-700',
+      Icon: AlertCircle,
+    };
+  }
+  if (priority === 'Medium') {
+    return {
+      textClass: 'text-amber-800',
+      Icon: HelpCircle,
+    };
+  }
+  return {
+    textClass: 'text-slate-600',
+    Icon: Minus,
+  };
 }
 
 export function QuestionsView({
@@ -63,16 +86,24 @@ export function QuestionsView({
 
   if (!analysis) {
     return (
-      <div className="max-w-4xl mx-auto px-6 py-12 md:px-10 space-y-4">
-        <h1 className="text-2xl font-semibold text-slate-900">Clarification Questions</h1>
-        <div className="rounded-lg border border-slate-200 bg-white p-8 space-y-4">
-          <p className="text-sm text-slate-600">
-            Analyse a client request first to generate prioritised clarification questions.
-          </p>
+      <div className="max-w-4xl mx-auto px-5 py-12 md:px-10 space-y-5">
+        <h1 className="text-2xl font-bold tracking-[-0.02em] text-slate-900">
+          Clarification Questions
+        </h1>
+        <div className="surface-card p-10 md:p-12 space-y-4">
+          <div className="w-11 h-11 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center">
+            <HelpCircle className="w-5 h-5" aria-hidden="true" />
+          </div>
+          <div className="space-y-1.5">
+            <h2 className="text-base font-semibold text-slate-900">No questions generated yet</h2>
+            <p className="text-sm text-slate-600 max-w-md leading-relaxed">
+              Analyse a client request first to generate prioritised follow-up questions ranked by scope, cost, effort, and timeline impact.
+            </p>
+          </div>
           <button
             type="button"
             onClick={onGoToHome}
-            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-md bg-blue-700 text-white hover:bg-blue-800 transition-colors"
+            className="btn-primary inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold"
           >
             <span>Go to New Analysis</span>
             <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -83,9 +114,11 @@ export function QuestionsView({
   }
 
   const openCount = questions.filter((q) => !q.resolved).length;
+  const resolvedCount = questions.length - openCount;
   const highCount = questions.filter((q) => q.priority === 'High').length;
   const mediumCount = questions.filter((q) => q.priority === 'Medium').length;
   const lowCount = questions.filter((q) => q.priority === 'Low').length;
+  const resolvedPct = questions.length > 0 ? Math.round((resolvedCount / questions.length) * 100) : 0;
 
   function sortAndUpdate(items: ClarificationQuestion[]) {
     const sorted = [...items].sort((a, b) => PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority]);
@@ -155,32 +188,32 @@ export function QuestionsView({
   }
 
   return (
-    <div className="max-w-5xl mx-auto px-6 py-8 md:px-10 space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+    <div className="max-w-6xl mx-auto px-5 py-8 md:px-10 md:py-10 space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-200/90 pb-5">
+        <div className="space-y-1.5">
+          <h1 className="text-[26px] font-bold tracking-[-0.025em] text-slate-900">
             Clarification Questions
           </h1>
           <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 tabular-nums">
-            <span>{openCount} open</span>
+            <span className="font-semibold text-slate-800">{openCount} open</span>
             <span aria-hidden="true" className="text-slate-300">·</span>
-            <span className="text-red-700 font-medium">{highCount} High</span>
+            <span className="text-red-700 font-semibold">{highCount} High</span>
             <span aria-hidden="true" className="text-slate-300">·</span>
-            <span className="text-amber-700 font-medium">{mediumCount} Medium</span>
+            <span className="text-amber-800 font-semibold">{mediumCount} Medium</span>
             <span aria-hidden="true" className="text-slate-300">·</span>
             <span>{lowCount} Low</span>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <CopyButton
-            text={formatQuestionsText(title, questions, false)}
-            label="Copy open questions"
+            text={formatQuestionsText(title, questions, true)}
+            label="Copy all questions"
           />
           <button
             type="button"
             onClick={() => setAddingNew(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-md bg-blue-700 text-white hover:bg-blue-800 transition-colors whitespace-nowrap shrink-0"
+            className="btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold whitespace-nowrap shrink-0"
           >
             <Plus className="w-4 h-4" aria-hidden="true" />
             <span>Add question</span>
@@ -188,16 +221,33 @@ export function QuestionsView({
         </div>
       </div>
 
+      {questions.length > 0 && (
+        <div className="surface-card px-5 py-4 flex flex-wrap items-center gap-4">
+          <span className="text-xs font-semibold text-slate-700 tabular-nums whitespace-nowrap">
+            {resolvedCount} of {questions.length} resolved
+          </span>
+          <div className="flex-1 min-w-[160px] h-2 bg-slate-100 rounded-full overflow-hidden">
+            <div
+              className="h-full bg-gradient-to-r from-indigo-600 to-teal-500 transition-all duration-300"
+              style={{ width: `${resolvedPct}%` }}
+            />
+          </div>
+          <span className="text-xs font-mono font-semibold text-slate-600 tabular-nums">
+            {resolvedPct}%
+          </span>
+        </div>
+      )}
+
       <div
         role="group"
         aria-label="Filter clarification questions"
-        className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-slate-200/70"
+        className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-slate-200/75"
       >
         {(
           [
             { id: 'All', label: `All (${questions.length})` },
             { id: 'Open', label: `Open (${openCount})` },
-            { id: 'Resolved', label: `Resolved (${questions.length - openCount})` },
+            { id: 'Resolved', label: `Resolved (${resolvedCount})` },
             { id: 'High', label: `High (${highCount})` },
             { id: 'Medium', label: `Medium (${mediumCount})` },
             { id: 'Low', label: `Low (${lowCount})` },
@@ -207,7 +257,7 @@ export function QuestionsView({
             key={tab.id}
             type="button"
             onClick={() => setFilter(tab.id)}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 tabular-nums ${
+            className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 tabular-nums ${
               filter === tab.id
                 ? 'bg-white text-slate-900 shadow-sm'
                 : 'text-slate-600 hover:text-slate-900'
@@ -219,22 +269,26 @@ export function QuestionsView({
       </div>
 
       {addingNew && (
-        <div className="rounded-lg border border-blue-200 bg-white p-5 space-y-3">
+        <div className="surface-card border-indigo-200 p-5 md:p-6 space-y-4">
           <h2 className="text-sm font-semibold text-slate-900">Add clarification question</h2>
           <div>
-            <label htmlFor="q-new-text" className="block text-xs font-medium text-slate-700 mb-1">Question</label>
+            <label htmlFor="q-new-text" className="block text-xs font-medium text-slate-700 mb-1">
+              Question
+            </label>
             <input
               id="q-new-text"
               type="text"
               value={newQuestion.question}
               onChange={(e) => setNewQuestion({ ...newQuestion, question: e.target.value })}
               placeholder="Write a specific question for the client..."
-              className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm"
+              className="input-field w-full px-3 py-2 text-sm"
             />
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div>
-              <label htmlFor="q-new-priority" className="block text-xs font-medium text-slate-700 mb-1">Priority</label>
+              <label htmlFor="q-new-priority" className="block text-xs font-medium text-slate-700 mb-1">
+                Priority
+              </label>
               <select
                 id="q-new-priority"
                 value={newQuestion.priority}
@@ -244,7 +298,7 @@ export function QuestionsView({
                     priority: e.target.value as QuestionPriority,
                   })
                 }
-                className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm bg-white"
+                className="input-field w-full px-3 py-2 text-sm"
               >
                 {PRIORITIES.map((p) => (
                   <option key={p} value={p}>
@@ -254,7 +308,9 @@ export function QuestionsView({
               </select>
             </div>
             <div>
-              <label htmlFor="q-new-impact" className="block text-xs font-medium text-slate-700 mb-1">Primary impact</label>
+              <label htmlFor="q-new-impact" className="block text-xs font-medium text-slate-700 mb-1">
+                Primary impact
+              </label>
               <select
                 id="q-new-impact"
                 value={newQuestion.impactArea}
@@ -264,7 +320,7 @@ export function QuestionsView({
                     impactArea: e.target.value as ImpactArea,
                   })
                 }
-                className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm bg-white"
+                className="input-field w-full px-3 py-2 text-sm"
               >
                 {IMPACT_AREAS.map((area) => (
                   <option key={area} value={area}>
@@ -283,34 +339,36 @@ export function QuestionsView({
                 value={newQuestion.relatedItem}
                 onChange={(e) => setNewQuestion({ ...newQuestion, relatedItem: e.target.value })}
                 placeholder="e.g., Payment integration"
-                className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm"
+                className="input-field w-full px-3 py-2 text-sm"
               />
             </div>
           </div>
           <div>
-            <label htmlFor="q-new-rationale" className="block text-xs font-medium text-slate-700 mb-1">Why it matters</label>
+            <label htmlFor="q-new-rationale" className="block text-xs font-medium text-slate-700 mb-1">
+              Why it matters
+            </label>
             <input
               id="q-new-rationale"
               type="text"
               value={newQuestion.rationale}
               onChange={(e) => setNewQuestion({ ...newQuestion, rationale: e.target.value })}
               placeholder="Explain how this affects scope, cost, effort, or timeline."
-              className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm"
+              className="input-field w-full px-3 py-2 text-sm"
             />
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 pt-1">
             <button
               type="button"
               onClick={handleAdd}
               disabled={!newQuestion.question.trim()}
-              className="px-3.5 py-1.5 text-sm font-medium rounded-md bg-blue-700 text-white hover:bg-blue-800 disabled:opacity-50"
+              className="btn-primary px-4 py-2 text-sm font-medium"
             >
               Add question
             </button>
             <button
               type="button"
               onClick={() => setAddingNew(false)}
-              className="px-3.5 py-1.5 text-sm font-medium rounded-md border border-slate-300 text-slate-700 hover:bg-slate-50"
+              className="btn-secondary px-4 py-2 text-sm font-medium"
             >
               Cancel
             </button>
@@ -319,24 +377,26 @@ export function QuestionsView({
       )}
 
       {filtered.length === 0 ? (
-        <div className="rounded-lg border border-slate-200 bg-white p-8 text-center text-sm text-slate-600">
+        <div className="surface-card p-10 text-center text-sm text-slate-600">
           No clarification questions match the selected filter.
         </div>
       ) : (
-        <div className="rounded-lg border border-slate-200 bg-white divide-y divide-slate-200">
+        <div className="surface-card overflow-hidden divide-y divide-slate-200/90">
           {filtered.map((q) => {
             const isEditing = editingId === q.id && draftEdit;
             if (isEditing && draftEdit) {
               return (
-                <div key={q.id} className="p-5 bg-slate-50/70 space-y-3">
+                <div key={q.id} className="p-5 md:p-7 bg-slate-50/80 space-y-4">
                   <div>
-                    <label htmlFor={`q-edit-text-${q.id}`} className="block text-xs font-medium text-slate-700 mb-1">Question</label>
+                    <label htmlFor={`q-edit-text-${q.id}`} className="block text-xs font-medium text-slate-700 mb-1">
+                      Question
+                    </label>
                     <textarea
                       id={`q-edit-text-${q.id}`}
                       rows={2}
                       value={draftEdit.question}
                       onChange={(e) => setDraftEdit({ ...draftEdit, question: e.target.value })}
-                      className="w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm"
+                      className="input-field w-full px-3 py-2 text-sm"
                     />
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -353,7 +413,7 @@ export function QuestionsView({
                             priority: e.target.value as QuestionPriority,
                           })
                         }
-                        className="w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm"
+                        className="input-field w-full px-3 py-2 text-sm"
                       >
                         {PRIORITIES.map((p) => (
                           <option key={p} value={p}>
@@ -375,7 +435,7 @@ export function QuestionsView({
                             impactArea: e.target.value as ImpactArea,
                           })
                         }
-                        className="w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm"
+                        className="input-field w-full px-3 py-2 text-sm"
                       >
                         {IMPACT_AREAS.map((area) => (
                           <option key={area} value={area}>
@@ -395,7 +455,7 @@ export function QuestionsView({
                         onChange={(e) =>
                           setDraftEdit({ ...draftEdit, relatedItem: e.target.value || null })
                         }
-                        className="w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm"
+                        className="input-field w-full px-3 py-2 text-sm"
                       />
                     </div>
                   </div>
@@ -408,14 +468,14 @@ export function QuestionsView({
                       type="text"
                       value={draftEdit.rationale}
                       onChange={(e) => setDraftEdit({ ...draftEdit, rationale: e.target.value })}
-                      className="w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm"
+                      className="input-field w-full px-3 py-2 text-sm"
                     />
                   </div>
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
                       onClick={saveEdit}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-md bg-blue-700 text-white hover:bg-blue-800"
+                      className="btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium"
                     >
                       <Check className="w-4 h-4" aria-hidden="true" />
                       <span>Save</span>
@@ -426,7 +486,7 @@ export function QuestionsView({
                         setEditingId(null);
                         setDraftEdit(null);
                       }}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-md border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                      className="btn-secondary inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium"
                     >
                       <X className="w-4 h-4" aria-hidden="true" />
                       <span>Cancel</span>
@@ -436,24 +496,32 @@ export function QuestionsView({
               );
             }
 
+            const { textClass, Icon: PriorityIcon } = priorityMeta(q.priority);
+
             return (
-              <div key={q.id} className={`p-5 space-y-3 ${q.resolved ? 'bg-slate-50/60' : ''}`}>
-                <div className="flex items-start justify-between gap-4">
-                  <div className="flex items-start gap-3 flex-1 min-w-0">
+              <div
+                key={q.id}
+                className={`p-5 md:px-7 md:py-6 space-y-3.5 transition-colors ${
+                  q.resolved ? 'bg-slate-50/75' : 'hover:bg-slate-50/45'
+                }`}
+              >
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 sm:gap-4">
+                  <div className="flex items-start gap-3.5 flex-1 min-w-0">
                     <input
                       type="checkbox"
                       checked={q.resolved}
                       onChange={() => toggleResolved(q.id)}
                       aria-label={`Mark question resolved: ${q.question}`}
-                      className="mt-1 h-4 w-4 rounded border-slate-300 text-blue-700 focus:ring-blue-600 cursor-pointer shrink-0"
+                      className="mt-1 h-4.5 w-4.5 rounded border-slate-300 cursor-pointer shrink-0"
                     />
                     <div className="space-y-1.5 flex-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-                        <span className={`font-semibold ${priorityTextColor(q.priority)}`}>
-                          {q.priority} priority
+                        <span className={`inline-flex items-center gap-1 font-semibold ${textClass}`}>
+                          <PriorityIcon className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>{q.priority} priority</span>
                         </span>
                         <span aria-hidden="true" className="text-slate-300">·</span>
-                        <span className="text-slate-600">Impact: {q.impactArea}</span>
+                        <span className="text-slate-600 font-medium">Impact: {q.impactArea}</span>
                         {q.relatedItem && (
                           <>
                             <span aria-hidden="true" className="text-slate-300">·</span>
@@ -463,7 +531,7 @@ export function QuestionsView({
                       </div>
 
                       <p
-                        className={`text-base font-medium leading-snug ${
+                        className={`text-base font-semibold leading-snug max-w-[72ch] ${
                           q.resolved ? 'text-slate-500 line-through' : 'text-slate-900'
                         }`}
                       >
@@ -471,12 +539,21 @@ export function QuestionsView({
                       </p>
 
                       {q.rationale && (
-                        <p className="text-sm text-slate-600 leading-relaxed">{q.rationale}</p>
+                        <p className="text-sm text-slate-600 leading-relaxed max-w-[70ch]">
+                          {q.rationale}
+                        </p>
                       )}
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1 shrink-0">
+                  <div className="flex items-center gap-1.5 shrink-0 pl-8 sm:pl-0">
+                    <CopyButton
+                      text={formatSingleQuestionText(q)}
+                      label="Copy"
+                      copiedLabel="Copied!"
+                      size="sm"
+                      ariaLabel={`Copy question: ${q.question}`}
+                    />
                     <button
                       type="button"
                       onClick={() => {
@@ -485,7 +562,7 @@ export function QuestionsView({
                         setConfirmDeleteId(null);
                       }}
                       aria-label={`Edit question: ${q.question}`}
-                      className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-md"
+                      className="p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors"
                     >
                       <Edit2 className="w-4 h-4" aria-hidden="true" />
                     </button>
@@ -494,14 +571,14 @@ export function QuestionsView({
                         <button
                           type="button"
                           onClick={() => handleDelete(q.id)}
-                          className="px-2 py-1 text-xs font-medium rounded bg-red-700 text-white hover:bg-red-800"
+                          className="px-2.5 py-1 text-xs font-medium rounded-lg bg-red-700 text-white hover:bg-red-800 transition-colors"
                         >
                           Delete
                         </button>
                         <button
                           type="button"
                           onClick={() => setConfirmDeleteId(null)}
-                          className="px-2 py-1 text-xs font-medium rounded border border-slate-300 text-slate-700"
+                          className="btn-secondary px-2.5 py-1 text-xs font-medium"
                         >
                           Cancel
                         </button>
@@ -511,7 +588,7 @@ export function QuestionsView({
                         type="button"
                         onClick={() => setConfirmDeleteId(q.id)}
                         aria-label={`Delete question: ${q.question}`}
-                        className="p-1.5 text-slate-400 hover:text-red-700 hover:bg-red-50 rounded-md"
+                        className="p-2 text-slate-400 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors"
                       >
                         <Trash2 className="w-4 h-4" aria-hidden="true" />
                       </button>
@@ -519,7 +596,7 @@ export function QuestionsView({
                   </div>
                 </div>
 
-                <div className="pl-7">
+                <div className="pl-8">
                   <label htmlFor={`answer-${q.id}`} className="sr-only">
                     Client answer for {q.question}
                   </label>
@@ -529,7 +606,7 @@ export function QuestionsView({
                     value={q.clientAnswer}
                     onChange={(e) => updateAnswer(q.id, e.target.value)}
                     placeholder="Record the client's answer here once confirmed..."
-                    className="w-full max-w-2xl rounded-md border border-slate-200 bg-slate-50/50 px-3 py-1.5 text-sm text-slate-800 placeholder:text-slate-400 focus:bg-white focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+                    className="input-field w-full max-w-2xl bg-[#f9fafc] px-3.5 py-2 text-sm focus:bg-white"
                   />
                 </div>
               </div>

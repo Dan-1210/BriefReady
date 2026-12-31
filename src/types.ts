@@ -1,3 +1,5 @@
+import type { LanguageCode, OutputLanguagePreference } from './lib/languages';
+
 export type RequirementStatus = 'Confirmed' | 'Unclear' | 'Missing';
 
 export type RequirementCategory =
@@ -109,6 +111,9 @@ export interface AnalysisResult {
   deliverablesChecklist: DeliverableChecklistItem[];
   validationSummary: ValidationSummary;
   analyzedAt: string;
+  detectedLanguage?: LanguageCode;
+  outputLanguage?: LanguageCode;
+  requestedOutputLanguage?: OutputLanguagePreference;
 }
 
 export interface DraftRecord {
@@ -116,6 +121,7 @@ export interface DraftRecord {
   title: string;
   originalRequest: string;
   analysis: AnalysisResult;
+  outputLanguagePreference?: OutputLanguagePreference;
   createdAt: string;
   updatedAt: string;
 }

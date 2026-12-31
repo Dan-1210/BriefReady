@@ -1,4 +1,9 @@
 import type { AnalysisResult, DraftRecord } from '../types';
+import {
+  normalizeLanguageCode,
+  normalizeOutputLanguagePreference,
+  type OutputLanguagePreference,
+} from './languages';
 import { decodeHtmlEntities } from './text';
 
 const DRAFTS_STORAGE_KEY = 'briefready_drafts_v1';
@@ -9,6 +14,7 @@ export interface ActiveSessionState {
   draftTitle: string;
   originalRequest: string;
   analysis: AnalysisResult | null;
+  outputLanguagePreference?: OutputLanguagePreference;
   hasUnsavedChanges: boolean;
 }
 
@@ -81,6 +87,11 @@ function sanitizeAnalysisEntities(analysis: AnalysisResult): AnalysisResult {
           reviewReason: d.reviewReason ? cleanStr(d.reviewReason) : null,
         }))
       : [],
+    detectedLanguage: normalizeLanguageCode(analysis.detectedLanguage) ?? undefined,
+    outputLanguage: normalizeLanguageCode(analysis.outputLanguage) ?? undefined,
+    requestedOutputLanguage: analysis.requestedOutputLanguage
+      ? normalizeOutputLanguagePreference(analysis.requestedOutputLanguage)
+      : undefined,
   };
 }
 
@@ -123,6 +134,9 @@ export function loadDrafts(): StorageResult<DraftRecord[]> {
       ...draft,
       title: decodeHtmlEntities(draft.title),
       analysis: sanitizeAnalysisEntities(draft.analysis),
+      outputLanguagePreference: draft.outputLanguagePreference
+        ? normalizeOutputLanguagePreference(draft.outputLanguagePreference)
+        : undefined,
     }));
     valid.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
     return {
@@ -172,6 +186,9 @@ export function loadActiveSession(): ActiveSessionState | null {
       originalRequest:
         typeof parsed.originalRequest === 'string' ? parsed.originalRequest : '',
       analysis: rawAnalysis ? sanitizeAnalysisEntities(rawAnalysis) : null,
+      outputLanguagePreference: normalizeOutputLanguagePreference(
+        parsed.outputLanguagePreference
+      ),
       hasUnsavedChanges: Boolean(parsed.hasUnsavedChanges),
     };
   } catch {

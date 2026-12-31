@@ -1,10 +1,15 @@
 import { useMemo, useState } from 'react';
 import {
+  AlertCircle,
   AlertTriangle,
   ArrowRight,
   Check,
+  CheckCircle2,
   Edit2,
+  HelpCircle,
+  ListChecks,
   Plus,
+  Quote,
   Search,
   Trash2,
   X,
@@ -40,10 +45,29 @@ const STATUS_OPTIONS: RequirementStatus[] = ['Confirmed', 'Unclear', 'Missing'];
 
 type StatusFilter = 'All' | RequirementStatus | 'NeedsReview';
 
-function statusTextColor(status: RequirementStatus): string {
-  if (status === 'Confirmed') return 'text-emerald-700';
-  if (status === 'Unclear') return 'text-amber-700';
-  return 'text-red-700';
+function statusMeta(status: RequirementStatus) {
+  if (status === 'Confirmed') {
+    return {
+      textClass: 'text-teal-800',
+      iconClass: 'text-teal-700',
+      quoteBoxClass: 'bg-teal-50/55 border-teal-200/75',
+      Icon: CheckCircle2,
+    };
+  }
+  if (status === 'Unclear') {
+    return {
+      textClass: 'text-amber-800',
+      iconClass: 'text-amber-700',
+      quoteBoxClass: 'bg-amber-50/55 border-amber-200/75',
+      Icon: HelpCircle,
+    };
+  }
+  return {
+    textClass: 'text-red-700',
+    iconClass: 'text-red-600',
+    quoteBoxClass: 'bg-slate-50 border-slate-200/80',
+    Icon: AlertCircle,
+  };
 }
 
 export function RequirementsView({
@@ -59,6 +83,7 @@ export function RequirementsView({
   const [draftEdit, setDraftEdit] = useState<RequirementItem | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [addingNew, setAddingNew] = useState(false);
+  const [addError, setAddError] = useState<string | null>(null);
   const [newItem, setNewItem] = useState({
     title: '',
     category: 'Requirement' as RequirementCategory,
@@ -93,16 +118,24 @@ export function RequirementsView({
 
   if (!analysis) {
     return (
-      <div className="max-w-4xl mx-auto px-6 py-12 md:px-10 space-y-4">
-        <h1 className="text-2xl font-semibold text-slate-900">Requirement Analysis</h1>
-        <div className="rounded-lg border border-slate-200 bg-white p-8 space-y-4">
-          <p className="text-sm text-slate-600">
-            Analyse a client request first to extract and classify Confirmed, Unclear, and Missing requirements.
-          </p>
+      <div className="max-w-4xl mx-auto px-5 py-12 md:px-10 space-y-5">
+        <h1 className="text-2xl font-bold tracking-[-0.02em] text-slate-900">
+          Requirement Analysis
+        </h1>
+        <div className="surface-card p-10 md:p-12 space-y-4">
+          <div className="w-11 h-11 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center">
+            <ListChecks className="w-5 h-5" aria-hidden="true" />
+          </div>
+          <div className="space-y-1.5">
+            <h2 className="text-base font-semibold text-slate-900">No requirements extracted yet</h2>
+            <p className="text-sm text-slate-600 max-w-md leading-relaxed">
+              Analyse a client request first to extract and classify Confirmed, Unclear, and Missing requirements with source quote verification.
+            </p>
+          </div>
           <button
             type="button"
             onClick={onGoToHome}
-            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-md bg-blue-700 text-white hover:bg-blue-800 transition-colors"
+            className="btn-primary inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold"
           >
             <span>Go to New Analysis</span>
             <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -113,6 +146,10 @@ export function RequirementsView({
   }
 
   const summary = analysis.validationSummary;
+  const total = Math.max(1, summary.totalRequirements);
+  const confirmedPct = (summary.confirmedCount / total) * 100;
+  const unclearPct = (summary.unclearCount / total) * 100;
+  const missingPct = (summary.missingCount / total) * 100;
 
   function startEdit(item: RequirementItem) {
     setEditingId(item.id);
@@ -155,16 +192,29 @@ export function RequirementsView({
   }
 
   function handleAddNew() {
-    if (!newItem.title.trim()) return;
+    const trimmedTitle = newItem.title.trim();
+    if (!trimmedTitle) {
+      setAddError('Please enter a requirement title.');
+      return;
+    }
+    const isDuplicate = requirements.some(
+      (r) => r.title.toLowerCase() === trimmedTitle.toLowerCase()
+    );
+    if (isDuplicate) {
+      setAddError('A requirement with this title already exists.');
+      return;
+    }
+
+    setAddError(null);
     const evidenceText =
       newItem.status === 'Missing' ? null : newItem.evidence.trim() || null;
 
     const item: RequirementItem = {
       id: `req-${Date.now()}`,
-      title: newItem.title.trim(),
+      title: trimmedTitle,
       category: newItem.category,
       status: newItem.status,
-      detail: newItem.detail.trim() || newItem.title.trim(),
+      detail: newItem.detail.trim() || trimmedTitle,
       evidence: evidenceText,
       evidenceVerified: false,
       needsReview: newItem.status !== 'Missing' && !evidenceText,
@@ -201,31 +251,23 @@ export function RequirementsView({
   const reviewCount = requirements.filter((r) => r.needsReview).length;
 
   return (
-    <div className="max-w-5xl mx-auto px-6 py-8 md:px-10 space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+    <div className="max-w-6xl mx-auto px-5 py-8 md:px-10 md:py-10 space-y-7">
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-200/90 pb-5">
+        <div className="space-y-1.5">
+          <h1 className="text-[26px] font-bold tracking-[-0.025em] text-slate-900">
             Requirement Analysis
           </h1>
-          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 tabular-nums">
-            <span>{summary.totalRequirements} total</span>
-            <span aria-hidden="true" className="text-slate-300">·</span>
-            <span className="text-emerald-700 font-medium">{summary.confirmedCount} Confirmed</span>
-            <span aria-hidden="true" className="text-slate-300">·</span>
-            <span className="text-amber-700 font-medium">{summary.unclearCount} Unclear</span>
-            <span aria-hidden="true" className="text-slate-300">·</span>
-            <span className="text-red-700 font-medium">{summary.missingCount} Missing</span>
-            <span aria-hidden="true" className="text-slate-300">·</span>
-            <span>{summary.verifiedEvidenceCount} verified quotes</span>
-          </div>
+          <p className="text-sm text-slate-600">
+            Evidence-checked classification separating confirmed scope from unclear statements and missing details.
+          </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <CopyButton text={formatRequirementsText(title, requirements)} label="Copy analysis" />
           <button
             type="button"
             onClick={() => setAddingNew(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-md bg-blue-700 text-white hover:bg-blue-800 transition-colors whitespace-nowrap shrink-0"
+            className="btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold whitespace-nowrap shrink-0"
           >
             <Plus className="w-4 h-4" aria-hidden="true" />
             <span>Add item</span>
@@ -233,22 +275,113 @@ export function RequirementsView({
         </div>
       </div>
 
-      {summary.notes.length > 0 && (
-        <div className="rounded-lg border border-amber-200 bg-amber-50/70 px-4 py-3 text-sm text-amber-950 space-y-1">
-          <p className="font-semibold text-xs text-amber-900">Validation checks applied</p>
-          <ul className="list-disc pl-5 space-y-0.5 text-xs text-amber-900 leading-relaxed">
-            {summary.notes.map((note, idx) => (
-              <li key={idx}>{note}</li>
-            ))}
-          </ul>
+      {/* Real-data proportional classification distribution overview (single clean panel) */}
+      <section aria-label="Classification breakdown" className="surface-card p-5 md:p-6 space-y-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <p className="text-xs font-semibold text-slate-600">
+            Classification distribution across {summary.totalRequirements}{' '}
+            {summary.totalRequirements === 1 ? 'requirement' : 'requirements'}
+          </p>
+          <p className="text-xs font-mono text-slate-500 tabular-nums">
+            {summary.verifiedEvidenceCount} / {summary.totalRequirements} source quotes matched
+          </p>
         </div>
-      )}
 
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        {summary.totalRequirements > 0 && (
+          <div
+            className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-100"
+            role="img"
+            aria-label={`${summary.confirmedCount} Confirmed, ${summary.unclearCount} Unclear, ${summary.missingCount} Missing`}
+          >
+            {confirmedPct > 0 && (
+              <div
+                className="h-full bg-teal-600 transition-all duration-300"
+                style={{ width: `${confirmedPct}%` }}
+              />
+            )}
+            {unclearPct > 0 && (
+              <div
+                className="h-full bg-amber-500 transition-all duration-300"
+                style={{ width: `${unclearPct}%` }}
+              />
+            )}
+            {missingPct > 0 && (
+              <div
+                className="h-full bg-red-500 transition-all duration-300"
+                style={{ width: `${missingPct}%` }}
+              />
+            )}
+          </div>
+        )}
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-1 border-t border-slate-100">
+          <button
+            type="button"
+            onClick={() => setStatusFilter(statusFilter === 'Confirmed' ? 'All' : 'Confirmed')}
+            className={`text-left rounded-lg px-2.5 py-2 -mx-2.5 transition-colors ${
+              statusFilter === 'Confirmed' ? 'bg-teal-50/90' : 'hover:bg-slate-50'
+            }`}
+          >
+            <p className="text-xs font-semibold text-teal-800 flex items-center gap-1.5">
+              <CheckCircle2 className="w-3.5 h-3.5 text-teal-700" aria-hidden="true" />
+              <span>Confirmed</span>
+            </p>
+            <p className="mt-1 text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
+              {summary.confirmedCount}
+            </p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setStatusFilter(statusFilter === 'Unclear' ? 'All' : 'Unclear')}
+            className={`text-left rounded-lg px-2.5 py-2 -mx-2.5 transition-colors ${
+              statusFilter === 'Unclear' ? 'bg-amber-50/90' : 'hover:bg-slate-50'
+            }`}
+          >
+            <p className="text-xs font-semibold text-amber-800 flex items-center gap-1.5">
+              <HelpCircle className="w-3.5 h-3.5 text-amber-700" aria-hidden="true" />
+              <span>Unclear</span>
+            </p>
+            <p className="mt-1 text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
+              {summary.unclearCount}
+            </p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setStatusFilter(statusFilter === 'Missing' ? 'All' : 'Missing')}
+            className={`text-left rounded-lg px-2.5 py-2 -mx-2.5 transition-colors ${
+              statusFilter === 'Missing' ? 'bg-red-50/90' : 'hover:bg-slate-50'
+            }`}
+          >
+            <p className="text-xs font-semibold text-red-700 flex items-center gap-1.5">
+              <AlertCircle className="w-3.5 h-3.5 text-red-600" aria-hidden="true" />
+              <span>Missing</span>
+            </p>
+            <p className="mt-1 text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
+              {summary.missingCount}
+            </p>
+          </button>
+
+          <div className="px-2.5 py-2 -mx-2.5">
+            <p className="text-xs font-semibold text-slate-600 flex items-center gap-1.5">
+              <AlertTriangle className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
+              <span>Needs review</span>
+            </p>
+            <p className="mt-1 text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
+              {reviewCount}
+            </p>
+          </div>
+        </div>
+      </section>
+
+
+
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div
           role="group"
           aria-label="Filter requirements by classification"
-          className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-slate-200/70"
+          className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-slate-200/75"
         >
           {(
             [
@@ -263,7 +396,7 @@ export function RequirementsView({
               key={tab.id}
               type="button"
               onClick={() => setStatusFilter(tab.id)}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 tabular-nums ${
+              className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 tabular-nums ${
                 statusFilter === tab.id
                   ? 'bg-white text-slate-900 shadow-sm'
                   : 'text-slate-600 hover:text-slate-900'
@@ -274,16 +407,19 @@ export function RequirementsView({
           ))}
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className="relative flex-1 md:w-52">
-            <Search className="w-4 h-4 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+          <div className="relative flex-1 sm:w-56">
+            <Search
+              className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+              aria-hidden="true"
+            />
             <input
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search items..."
               aria-label="Search requirements"
-              className="w-full rounded-md border border-slate-300 bg-white pl-8 pr-3 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+              className="input-field w-full pl-9 pr-3 py-1.5 text-sm"
             />
           </div>
 
@@ -291,7 +427,7 @@ export function RequirementsView({
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
             aria-label="Filter by category"
-            className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-700 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600/20"
+            className="input-field px-3 py-1.5 text-sm text-slate-700"
           >
             <option value="All">All categories</option>
             {CATEGORIES.map((cat) => (
@@ -304,29 +440,48 @@ export function RequirementsView({
       </div>
 
       {addingNew && (
-        <div className="rounded-lg border border-blue-200 bg-white p-5 space-y-4">
+        <div className="surface-card border-indigo-200 p-5 md:p-6 space-y-4">
           <h2 className="text-sm font-semibold text-slate-900">Add requirement item</h2>
+          {addError && (
+            <div className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-xs text-red-700 font-medium flex items-center gap-1.5">
+              <AlertCircle className="w-4 h-4 text-red-600 shrink-0" aria-hidden="true" />
+              <span>{addError}</span>
+            </div>
+          )}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <div className="md:col-span-1">
-              <label htmlFor="req-new-title" className="block text-xs font-medium text-slate-700 mb-1">Title</label>
+            <div>
+              <label htmlFor="req-new-title" className="block text-xs font-medium text-slate-700 mb-1">
+                Title <span className="text-red-500">*</span>
+              </label>
               <input
                 id="req-new-title"
                 type="text"
                 value={newItem.title}
-                onChange={(e) => setNewItem({ ...newItem, title: e.target.value })}
+                onChange={(e) => {
+                  setNewItem({ ...newItem, title: e.target.value });
+                  if (addError) setAddError(null);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleAddNew();
+                  }
+                }}
                 placeholder="e.g., Target launch deadline"
-                className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm"
+                className="input-field w-full px-3 py-2 text-sm"
               />
             </div>
             <div>
-              <label htmlFor="req-new-cat" className="block text-xs font-medium text-slate-700 mb-1">Category</label>
+              <label htmlFor="req-new-cat" className="block text-xs font-medium text-slate-700 mb-1">
+                Category
+              </label>
               <select
                 id="req-new-cat"
                 value={newItem.category}
                 onChange={(e) =>
                   setNewItem({ ...newItem, category: e.target.value as RequirementCategory })
                 }
-                className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm bg-white"
+                className="input-field w-full px-3 py-2 text-sm"
               >
                 {CATEGORIES.map((cat) => (
                   <option key={cat} value={cat}>
@@ -336,14 +491,16 @@ export function RequirementsView({
               </select>
             </div>
             <div>
-              <label htmlFor="req-new-status" className="block text-xs font-medium text-slate-700 mb-1">Classification</label>
+              <label htmlFor="req-new-status" className="block text-xs font-medium text-slate-700 mb-1">
+                Classification
+              </label>
               <select
                 id="req-new-status"
                 value={newItem.status}
                 onChange={(e) =>
                   setNewItem({ ...newItem, status: e.target.value as RequirementStatus })
                 }
-                className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm bg-white"
+                className="input-field w-full px-3 py-2 text-sm"
               >
                 {STATUS_OPTIONS.map((st) => (
                   <option key={st} value={st}>
@@ -354,14 +511,16 @@ export function RequirementsView({
             </div>
           </div>
           <div>
-            <label htmlFor="req-new-detail" className="block text-xs font-medium text-slate-700 mb-1">Detail</label>
+            <label htmlFor="req-new-detail" className="block text-xs font-medium text-slate-700 mb-1">
+              Detail
+            </label>
             <textarea
               id="req-new-detail"
               rows={2}
               value={newItem.detail}
               onChange={(e) => setNewItem({ ...newItem, detail: e.target.value })}
               placeholder="Explain what is confirmed, unclear, or missing."
-              className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm"
+              className="input-field w-full px-3 py-2 text-sm"
             />
           </div>
           {newItem.status !== 'Missing' && (
@@ -374,24 +533,32 @@ export function RequirementsView({
                 type="text"
                 value={newItem.evidence}
                 onChange={(e) => setNewItem({ ...newItem, evidence: e.target.value })}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleAddNew();
+                  }
+                }}
                 placeholder="Exact phrase from the client request"
-                className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm"
+                className="input-field w-full px-3 py-2 text-sm"
               />
             </div>
           )}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 pt-1">
             <button
               type="button"
               onClick={handleAddNew}
-              disabled={!newItem.title.trim()}
-              className="px-3.5 py-1.5 text-sm font-medium rounded-md bg-blue-700 text-white hover:bg-blue-800 disabled:opacity-50"
+              className="btn-primary px-4 py-2 text-sm font-medium"
             >
               Add item
             </button>
             <button
               type="button"
-              onClick={() => setAddingNew(false)}
-              className="px-3.5 py-1.5 text-sm font-medium rounded-md border border-slate-300 text-slate-700 hover:bg-slate-50"
+              onClick={() => {
+                setAddingNew(false);
+                setAddError(null);
+              }}
+              className="btn-secondary px-4 py-2 text-sm font-medium"
             >
               Cancel
             </button>
@@ -400,29 +567,33 @@ export function RequirementsView({
       )}
 
       {filtered.length === 0 ? (
-        <div className="rounded-lg border border-slate-200 bg-white p-8 text-center text-sm text-slate-600">
+        <div className="surface-card p-10 text-center text-sm text-slate-600">
           No requirement items match the current filter.
         </div>
       ) : (
-        <div className="rounded-lg border border-slate-200 bg-white divide-y divide-slate-200">
+        <div className="surface-card overflow-hidden divide-y divide-slate-200/90">
           {filtered.map((item) => {
             const isEditing = editingId === item.id && draftEdit;
             if (isEditing && draftEdit) {
               return (
-                <div key={item.id} className="p-5 bg-slate-50/60 space-y-4">
+                <div key={item.id} className="p-5 md:p-6 bg-slate-50/80 space-y-4">
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                     <div>
-                      <label htmlFor={`req-edit-title-${item.id}`} className="block text-xs font-medium text-slate-700 mb-1">Title</label>
+                      <label htmlFor={`req-edit-title-${item.id}`} className="block text-xs font-medium text-slate-700 mb-1">
+                        Title
+                      </label>
                       <input
                         id={`req-edit-title-${item.id}`}
                         type="text"
                         value={draftEdit.title}
                         onChange={(e) => setDraftEdit({ ...draftEdit, title: e.target.value })}
-                        className="w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm"
+                        className="input-field w-full px-3 py-2 text-sm"
                       />
                     </div>
                     <div>
-                      <label htmlFor={`req-edit-cat-${item.id}`} className="block text-xs font-medium text-slate-700 mb-1">Category</label>
+                      <label htmlFor={`req-edit-cat-${item.id}`} className="block text-xs font-medium text-slate-700 mb-1">
+                        Category
+                      </label>
                       <select
                         id={`req-edit-cat-${item.id}`}
                         value={draftEdit.category}
@@ -432,7 +603,7 @@ export function RequirementsView({
                             category: e.target.value as RequirementCategory,
                           })
                         }
-                        className="w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm"
+                        className="input-field w-full px-3 py-2 text-sm"
                       >
                         {CATEGORIES.map((cat) => (
                           <option key={cat} value={cat}>
@@ -454,7 +625,7 @@ export function RequirementsView({
                             status: e.target.value as RequirementStatus,
                           })
                         }
-                        className="w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm"
+                        className="input-field w-full px-3 py-2 text-sm"
                       >
                         {STATUS_OPTIONS.map((st) => (
                           <option key={st} value={st}>
@@ -465,13 +636,15 @@ export function RequirementsView({
                     </div>
                   </div>
                   <div>
-                    <label htmlFor={`req-edit-detail-${item.id}`} className="block text-xs font-medium text-slate-700 mb-1">Detail</label>
+                    <label htmlFor={`req-edit-detail-${item.id}`} className="block text-xs font-medium text-slate-700 mb-1">
+                      Detail
+                    </label>
                     <textarea
                       id={`req-edit-detail-${item.id}`}
                       rows={2}
                       value={draftEdit.detail}
                       onChange={(e) => setDraftEdit({ ...draftEdit, detail: e.target.value })}
-                      className="w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm"
+                      className="input-field w-full px-3 py-2 text-sm"
                     />
                   </div>
                   {draftEdit.status !== 'Missing' && (
@@ -486,15 +659,15 @@ export function RequirementsView({
                         onChange={(e) =>
                           setDraftEdit({ ...draftEdit, evidence: e.target.value || null })
                         }
-                        className="w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm"
+                        className="input-field w-full px-3 py-2 text-sm"
                       />
                     </div>
                   )}
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 pt-1">
                     <button
                       type="button"
                       onClick={saveEdit}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-sm font-medium rounded-md bg-blue-700 text-white hover:bg-blue-800"
+                      className="btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium"
                     >
                       <Check className="w-4 h-4" aria-hidden="true" />
                       <span>Save changes</span>
@@ -505,7 +678,7 @@ export function RequirementsView({
                         setEditingId(null);
                         setDraftEdit(null);
                       }}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-sm font-medium rounded-md border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                      className="btn-secondary inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium"
                     >
                       <X className="w-4 h-4" aria-hidden="true" />
                       <span>Cancel</span>
@@ -515,60 +688,74 @@ export function RequirementsView({
               );
             }
 
+            const { textClass, iconClass, quoteBoxClass, Icon: StatusIcon } = statusMeta(item.status);
+
             return (
-              <div key={item.id} className="p-5 hover:bg-slate-50/50 transition-colors">
-                <div className="flex items-start justify-between gap-4">
-                  <div className="space-y-2 min-w-0 flex-1">
+              <div key={item.id} className="p-5 md:px-7 md:py-6 hover:bg-slate-50/50 transition-colors">
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                  <div className="space-y-3 min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-                      <span className={`font-semibold ${statusTextColor(item.status)}`}>
-                        {item.status}
+                      <span className={`inline-flex items-center gap-1.5 font-semibold ${textClass}`}>
+                        <StatusIcon className={`w-3.5 h-3.5 ${iconClass}`} aria-hidden="true" />
+                        <span>{item.status}</span>
                       </span>
                       <span aria-hidden="true" className="text-slate-300">·</span>
-                      <span className="text-slate-600">{item.category}</span>
+                      <span className="text-slate-600 font-medium">{item.category}</span>
                       {item.needsReview && (
                         <>
                           <span aria-hidden="true" className="text-slate-300">·</span>
-                          <span className="inline-flex items-center gap-1 text-amber-800 font-medium">
-                            <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span className="inline-flex items-center gap-1 text-amber-800 font-semibold">
+                            <AlertTriangle className="w-3.5 h-3.5 text-amber-700" aria-hidden="true" />
                             <span>Needs human review</span>
                           </span>
                         </>
                       )}
                     </div>
 
-                    <h2 className="text-base font-semibold text-slate-900">{item.title}</h2>
-                    <p className="text-sm text-slate-700 leading-relaxed max-w-3xl">
-                      {item.detail}
-                    </p>
+                    <div className="space-y-1">
+                      <h2 className="text-base font-semibold text-slate-900 leading-snug">
+                        {item.title}
+                      </h2>
+                      <p className="text-sm text-slate-700 leading-relaxed max-w-[72ch]">
+                        {item.detail}
+                      </p>
+                    </div>
 
                     {item.status !== 'Missing' && item.evidence && (
-                      <p className="text-sm text-slate-600 bg-slate-50 rounded-md border border-slate-200 px-3 py-2 max-w-3xl">
-                        <span className="text-xs font-medium text-slate-500 mr-1.5">
-                          Evidence ({item.evidenceVerified ? 'matched in source' : 'unverified'}):
-                        </span>
-                        <q className="text-slate-800">{decodeHtmlEntities(item.evidence)}</q>
-                      </p>
+                      <div
+                        className={`rounded-lg border px-4 py-3 max-w-[72ch] flex items-start gap-2.5 ${quoteBoxClass}`}
+                      >
+                        <Quote className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-1" aria-hidden="true" />
+                        <div className="space-y-0.5 text-sm leading-relaxed min-w-0">
+                          <p className="text-slate-800 font-medium">
+                            &ldquo;{decodeHtmlEntities(item.evidence)}&rdquo;
+                          </p>
+                          <p className="text-[11.5px] font-medium text-slate-500">
+                            Source evidence · {item.evidenceVerified ? 'Matched verbatim in request' : 'Not matched verbatim — verify in source'}
+                          </p>
+                        </div>
+                      </div>
                     )}
 
                     {item.status === 'Missing' && (
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-slate-500 italic">
                         Not provided in the original client request.
                       </p>
                     )}
 
                     {item.needsReview && item.reviewReason && (
-                      <p className="text-xs text-amber-800">
+                      <p className="text-xs text-amber-800 leading-relaxed">
                         Review note: {item.reviewReason}
                       </p>
                     )}
                   </div>
 
-                  <div className="flex items-center gap-1 shrink-0">
+                  <div className="flex items-center gap-1 shrink-0 sm:pt-0.5">
                     <button
                       type="button"
                       onClick={() => toggleNeedsReview(item)}
                       title={item.needsReview ? 'Mark reviewed' : 'Flag for review'}
-                      className="px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-md transition-colors whitespace-nowrap"
+                      className="px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:text-indigo-800 hover:bg-indigo-50/80 rounded-lg transition-colors whitespace-nowrap"
                     >
                       {item.needsReview ? 'Clear flag' : 'Flag review'}
                     </button>
@@ -576,7 +763,7 @@ export function RequirementsView({
                       type="button"
                       onClick={() => startEdit(item)}
                       aria-label={`Edit ${item.title}`}
-                      className="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-md transition-colors"
+                      className="p-2 text-slate-500 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors"
                     >
                       <Edit2 className="w-4 h-4" aria-hidden="true" />
                     </button>
@@ -585,14 +772,14 @@ export function RequirementsView({
                         <button
                           type="button"
                           onClick={() => handleDelete(item.id)}
-                          className="px-2 py-1 text-xs font-medium rounded bg-red-700 text-white hover:bg-red-800"
+                          className="px-2.5 py-1 text-xs font-medium rounded-lg bg-red-700 text-white hover:bg-red-800 transition-colors"
                         >
                           Delete
                         </button>
                         <button
                           type="button"
                           onClick={() => setConfirmDeleteId(null)}
-                          className="px-2 py-1 text-xs font-medium rounded border border-slate-300 text-slate-700"
+                          className="btn-secondary px-2.5 py-1 text-xs font-medium"
                         >
                           Cancel
                         </button>
@@ -602,7 +789,7 @@ export function RequirementsView({
                         type="button"
                         onClick={() => setConfirmDeleteId(item.id)}
                         aria-label={`Delete ${item.title}`}
-                        className="p-1.5 text-slate-400 hover:text-red-700 hover:bg-red-50 rounded-md transition-colors"
+                        className="p-2 text-slate-400 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors"
                       >
                         <Trash2 className="w-4 h-4" aria-hidden="true" />
                       </button>

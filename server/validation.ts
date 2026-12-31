@@ -13,6 +13,13 @@ import type {
   ValidationSummary,
 } from '../src/types.ts';
 import { decodeHtmlEntities } from '../src/lib/text.ts';
+import {
+  detectScriptLanguage,
+  normalizeLanguageCode,
+  normalizeOutputLanguagePreference,
+  type LanguageCode,
+  type OutputLanguagePreference,
+} from '../src/lib/languages.ts';
 
 export const MIN_INPUT_CHARS = 20;
 export const MAX_INPUT_CHARS = 30000;
@@ -271,6 +278,7 @@ function safeStringArray(value: unknown, maxItems = 40, maxItemLength = 600): st
 
 function normalizeTextForMatch(input: string): string {
   return decodeHtmlEntities(input)
+    .normalize('NFC')
     .replace(/[\u2018\u2019\u201A\u201B]/g, "'")
     .replace(/[\u201C\u201D\u201E\u201F]/g, '"')
     .replace(/[\u2013\u2014]/g, '-')
@@ -282,7 +290,7 @@ function normalizeTextForMatch(input: string): string {
 
 function normalizeForDedup(input: string): string {
   return normalizeTextForMatch(input)
-    .replace(/[^a-z0-9\s]/g, '')
+    .replace(/[^\p{L}\p{M}\p{N}\s]/gu, '')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -290,7 +298,15 @@ function normalizeForDedup(input: string): string {
 function extractSignificantTokens(input: string): string[] {
   return normalizeForDedup(input)
     .split(' ')
-    .filter((token) => token.length >= 3 && !STOP_WORDS.has(token));
+    .filter((token) => {
+      if (!token) return false;
+      const isAsciiWord = /^[a-z0-9]+$/.test(token);
+      if (isAsciiWord) {
+        return token.length >= 3 && !STOP_WORDS.has(token);
+      }
+      // Preserve Indic / non-Latin words (combining marks make short words meaningful)
+      return token.length >= 2;
+    });
 }
 
 function hasStrongTokenOverlap(a: string, b: string, minRatio = 0.6): boolean {
@@ -432,9 +448,14 @@ export function extractJsonObject(rawText: string): unknown {
   }
 }
 
+export interface AnalysisLanguageContext {
+  requestedOutputLanguage?: OutputLanguagePreference;
+}
+
 export function validateAndNormalizeAnalysis(
   rawParsed: unknown,
-  rawOriginalRequest: string
+  rawOriginalRequest: string,
+  languageContext?: AnalysisLanguageContext
 ): AnalysisResult {
   const originalRequest = decodeHtmlEntities(rawOriginalRequest);
 
@@ -458,6 +479,18 @@ export function validateAndNormalizeAnalysis(
   if (!Array.isArray(rawParsed.deliverablesChecklist)) {
     throw new InvalidAIOutputError('Missing or invalid deliverables checklist in analysis output.');
   }
+
+  // 0. Resolve detected & output languages (script check backs up model detection for Indic scripts)
+  const requestedOutputLanguage: OutputLanguagePreference = normalizeOutputLanguagePreference(
+    languageContext?.requestedOutputLanguage ?? 'auto'
+  );
+  const scriptLanguage = detectScriptLanguage(originalRequest);
+  const modelDetectedLanguage = normalizeLanguageCode(rawParsed.detectedLanguage);
+  const detectedLanguage: LanguageCode =
+    scriptLanguage !== 'en' ? scriptLanguage : (modelDetectedLanguage ?? 'en');
+  const outputLanguage: LanguageCode =
+    requestedOutputLanguage === 'auto' ? detectedLanguage : requestedOutputLanguage;
+  const applyEnglishLexicalGuards = detectedLanguage === 'en' && outputLanguage === 'en';
 
   const notes: string[] = [];
   let verifiedEvidenceCount = 0;
@@ -567,12 +600,13 @@ export function validateAndNormalizeAnalysis(
         evidenceVerified = true;
 
         // Check Priority 1: vague/subjective/unmeasurable terms cannot stay Confirmed
-        const vagueQualifier = findVagueQualifier(`${title} — ${evidence}`, category);
+        const vagueQualifier = applyEnglishLexicalGuards
+          ? findVagueQualifier(`${title} — ${evidence}`, category)
+          : null;
         const matchingAmbiguity = matchesAnyAmbiguity(evidence, title, ambiguities);
-        const unsupportedAssumptions = findUnsupportedAssumptions(
-          `${title} ${detail}`,
-          originalRequest
-        );
+        const unsupportedAssumptions = applyEnglishLexicalGuards
+          ? findUnsupportedAssumptions(`${title} ${detail}`, originalRequest)
+          : [];
 
         if (unsupportedAssumptions.length > 0) {
           status = 'Unclear';
@@ -746,13 +780,15 @@ export function validateAndNormalizeAnalysis(
     for (const item of items) {
       if (item.toLowerCase() === 'to be confirmed') continue;
 
-      const unsupported = findUnsupportedAssumptions(item, originalRequest);
+      const unsupported = applyEnglishLexicalGuards
+        ? findUnsupportedAssumptions(item, originalRequest)
+        : [];
       if (unsupported.length > 0) {
         filteredBriefItemsCount += 1;
         continue;
       }
 
-      if (options.requireResponsibilitySupport) {
+      if (applyEnglishLexicalGuards && options.requireResponsibilitySupport) {
         if (!hasConfirmedResponsibilityReq && !hasExplicitResponsibilityInSource) {
           filteredBriefItemsCount += 1;
           continue;
@@ -767,12 +803,12 @@ export function validateAndNormalizeAnalysis(
         }
       }
 
-      if (options.requireTechSupport && !hasExplicitTechInSource) {
+      if (applyEnglishLexicalGuards && options.requireTechSupport && !hasExplicitTechInSource) {
         filteredBriefItemsCount += 1;
         continue;
       }
 
-      if (!options.allowVague) {
+      if (applyEnglishLexicalGuards && !options.allowVague) {
         const vague = findVagueQualifier(item);
         if (vague) {
           filteredBriefItemsCount += 1;
@@ -830,7 +866,7 @@ export function validateAndNormalizeAnalysis(
   let timelineAndDeadlines = safeString(rawBrief.timelineAndDeadlines, 600);
   if (!timelineAndDeadlines) {
     timelineAndDeadlines = 'To be confirmed';
-  } else if (timelineAndDeadlines.toLowerCase() !== 'to be confirmed') {
+  } else if (applyEnglishLexicalGuards && timelineAndDeadlines.toLowerCase() !== 'to be confirmed') {
     const vagueTimeline = findVagueQualifier(timelineAndDeadlines, 'Deadline');
     const hasDate = CONCRETE_DATE_PATTERN.test(timelineAndDeadlines);
     if ((vagueTimeline && !hasDate) || (!hasConfirmedDeadlineReq && !hasDate)) {
@@ -848,7 +884,7 @@ export function validateAndNormalizeAnalysis(
   // Overview validation: actively remove unsupported content or rebuild from verified details only
   let overview = safeString(rawBrief.overview, 1500) || 'To be confirmed';
   const overviewUnsupported =
-    overview.toLowerCase() === 'to be confirmed'
+    !applyEnglishLexicalGuards || overview.toLowerCase() === 'to be confirmed'
       ? []
       : findUnsupportedAssumptions(overview, originalRequest);
   if (overviewUnsupported.length > 0) {
@@ -931,8 +967,12 @@ export function validateAndNormalizeAnalysis(
     }
 
     const combinedText = `${title} ${description}`;
-    const unsupported = findUnsupportedAssumptions(combinedText, originalRequest);
-    const vague = findVagueQualifier(title) ?? (evidence ? findVagueQualifier(evidence) : null);
+    const unsupported = applyEnglishLexicalGuards
+      ? findUnsupportedAssumptions(combinedText, originalRequest)
+      : [];
+    const vague = applyEnglishLexicalGuards
+      ? (findVagueQualifier(title) ?? (evidence ? findVagueQualifier(evidence) : null))
+      : null;
     const ambiguousMatch = matchesAnyAmbiguity(evidence, title, ambiguities);
     const conflictingReq = conflictsWithUnresolved(title);
 
@@ -1054,5 +1094,8 @@ export function validateAndNormalizeAnalysis(
     deliverablesChecklist,
     validationSummary,
     analyzedAt: new Date().toISOString(),
+    detectedLanguage,
+    outputLanguage,
+    requestedOutputLanguage,
   };
 }

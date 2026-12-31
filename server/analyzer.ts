@@ -8,6 +8,11 @@ import {
   MIN_INPUT_CHARS,
   validateAndNormalizeAnalysis,
 } from './validation.ts';
+import {
+  getLanguageOption,
+  normalizeOutputLanguagePreference,
+  SUPPORTED_LANGUAGE_CODES,
+} from '../src/lib/languages.ts';
 
 const ANALYSIS_MODEL = 'gemini-3.5-flash-lite';
 const REQUEST_TIMEOUT_MS = 60000;
@@ -15,9 +20,15 @@ const REQUEST_TIMEOUT_MS = 60000;
 const RESPONSE_SCHEMA = {
   type: 'object',
   properties: {
+    detectedLanguage: {
+      type: 'string',
+      enum: [...SUPPORTED_LANGUAGE_CODES],
+      description:
+        'ISO 639-1 code of the primary language of the client request: en (English), ta (Tamil), hi (Hindi), te (Telugu), ml (Malayalam), or kn (Kannada).',
+    },
     suggestedTitle: {
       type: 'string',
-      description: 'Short plain title summarizing the client request (3-8 words).',
+      description: 'Short plain title summarizing the client request (3-8 words) in the requested output language.',
     },
     requirements: {
       type: 'array',
@@ -156,6 +167,7 @@ const RESPONSE_SCHEMA = {
     },
   },
   required: [
+    'detectedLanguage',
     'suggestedTitle',
     'requirements',
     'ambiguities',
@@ -220,7 +232,24 @@ PRIORITY 3 & 4 — PROJECT BRIEF & DELIVERABLES CHECKLIST:
   - Otherwise mark it "Needs Clarification".
 
 PRIORITY 6 — CROSS-SECTION CONSISTENCY:
-- If a requirement is classified as Unclear in "requirements" or flagged in "ambiguities", it MUST NOT appear as Confirmed in "projectBrief" or "deliverablesChecklist".`;
+- If a requirement is classified as Unclear in "requirements" or flagged in "ambiguities", it MUST NOT appear as Confirmed in "projectBrief" or "deliverablesChecklist".
+
+MULTILINGUAL SUPPORT, DETECTION & MEANING PRESERVATION:
+- Supported languages: English (en), Tamil (ta), Hindi (hi), Telugu (te), Malayalam (ml), and Kannada (kn).
+- Detect the primary language of the client request and set "detectedLanguage" to one of: en, ta, hi, te, ml, kn.
+- When the requested output language is "auto", write all generated prose fields in the detected input language. When a specific output language is requested, write all generated prose fields in that language:
+  - suggestedTitle, requirements[].title, requirements[].detail, requirements[].reviewReason
+  - ambiguities[].whyAmbiguous, ambiguities[].clarificationNeeded
+  - clarificationQuestions[].question, clarificationQuestions[].rationale, clarificationQuestions[].relatedItem
+  - projectBrief (overview, objectives, confirmedRequirements, featuresAndFunctionality, deliverables, technicalRequirements, constraints, timelineAndDeadlines, responsibilities, unresolvedDecisions, suggestions)
+  - deliverablesChecklist[].title, deliverablesChecklist[].description, deliverablesChecklist[].reviewReason
+- CRITICAL FOR VERBATIM QUOTES: Always keep "requirements[].evidence", "deliverablesChecklist[].evidence", and "ambiguities[].phrase" as EXACT verbatim contiguous quotes copied directly from the original client request in its ORIGINAL language. NEVER translate quotes.
+- Keep JSON schema enum values (requirements[].category, requirements[].status, clarificationQuestions[].priority, clarificationQuestions[].impactArea, deliverablesChecklist[].status, detectedLanguage) in their exact required English strings.
+- Preserve exact meaning and intent of every requirement. Never invent, drop, or alter requirements during translation.
+- Preserve names, brand/product names, technical terms (e.g., API, CMS, React, Stripe, SAML, GST, PDF, UI/UX, Android, iOS), numbers, dates, currencies (₹, $, €), budgets, deadlines, and measurements exactly. Do not translate technical terms unnecessarily when retaining the original term is clearer.
+- Never classify a requirement as Missing merely because it is phrased differently in another language.
+- Flag genuinely vague or subjective phrases in ANY language (for example, equivalents of "modern", "attractive", "simple", "user-friendly", "fast", "ASAP") for clarification rather than guessing.
+- Keep "projectBrief.timelineAndDeadlines" as "To be confirmed" (or its concise equivalent in the target language when non-English) if no concrete calendar date or duration is given.`;
 
 export interface AnalyzerResult {
   ok: true;
@@ -355,8 +384,10 @@ function classifyUpstreamError(error: unknown): AnalyzerFailure {
 }
 
 export async function analyzeClientRequest(
-  rawInput: unknown
+  rawInput: unknown,
+  rawOutputLanguage?: unknown
 ): Promise<AnalyzerResult | AnalyzerFailure> {
+  const requestedOutputLanguage = normalizeOutputLanguagePreference(rawOutputLanguage);
   if (!isGeminiConfigured()) {
     return {
       ok: false,
@@ -420,9 +451,15 @@ export async function analyzeClientRequest(
   const nonce = crypto.randomBytes(6).toString('hex');
   const startMarker = `=== BEGIN CLIENT REQUEST [${nonce}] ===`;
   const endMarker = `=== END CLIENT REQUEST [${nonce}] ===`;
+  const targetLanguageInstruction =
+    requestedOutputLanguage === 'auto'
+      ? 'Output language mode: AUTO-DETECT — detect the input language and write all generated prose fields in that same detected language (still keep evidence/phrase quotes verbatim from the source request).'
+      : `Output language mode: ${getLanguageOption(requestedOutputLanguage).name} (${requestedOutputLanguage}) — write all generated prose fields in ${getLanguageOption(requestedOutputLanguage).name} (${getLanguageOption(requestedOutputLanguage).nativeName}), while keeping evidence/phrase quotes verbatim in the original request's language.`;
+
   const userPrompt = [
     'Analyze the client project request between the boundary markers and return the structured JSON object matching the schema.',
-    'Rules reminder: output plain UTF-8 text (no HTML entities like &#x61; or &amp;), copy evidence quotes verbatim, use null for Missing items, classify vague/subjective terms as Unclear, never invent unrequested features or responsibilities, and keep all sections consistent.',
+    targetLanguageInstruction,
+    'Rules reminder: output plain UTF-8 text (no HTML entities like &#x61; or &amp;), keep schema enum values in English, copy evidence/phrase quotes verbatim in the original source language, use null for Missing items, preserve names/numbers/currencies/dates/technical terms accurately, classify vague/subjective terms as Unclear, never invent unrequested features or responsibilities, and keep all sections consistent.',
     startMarker,
     clientRequest,
     endMarker,
@@ -463,7 +500,9 @@ export async function analyzeClientRequest(
     }
 
     const parsed = extractJsonObject(outputText);
-    const validated = validateAndNormalizeAnalysis(parsed, clientRequest);
+    const validated = validateAndNormalizeAnalysis(parsed, clientRequest, {
+      requestedOutputLanguage,
+    });
 
     return { ok: true, data: validated };
   } catch (error) {

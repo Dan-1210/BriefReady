@@ -34,8 +34,9 @@ async function startServer() {
   app.post('/api/analyze', async (req, res) => {
     const body = req.body as Record<string, unknown> | undefined;
     const rawRequest = body && typeof body === 'object' ? body.requestText : undefined;
+    const rawOutputLanguage = body && typeof body === 'object' ? body.outputLanguage : undefined;
 
-    const result = await analyzeClientRequest(rawRequest);
+    const result = await analyzeClientRequest(rawRequest, rawOutputLanguage);
     if (result.ok) {
       res.status(200).json(result.data);
       return;

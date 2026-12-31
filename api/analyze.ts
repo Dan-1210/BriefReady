@@ -42,8 +42,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     payload && typeof payload === 'object'
       ? (payload as Record<string, unknown>).requestText
       : undefined;
+  const rawOutputLanguage =
+    payload && typeof payload === 'object'
+      ? (payload as Record<string, unknown>).outputLanguage
+      : undefined;
 
-  const result = await analyzeClientRequest(rawRequest);
+  const result = await analyzeClientRequest(rawRequest, rawOutputLanguage);
   if (result.ok) {
     res.status(200).json(result.data);
     return;

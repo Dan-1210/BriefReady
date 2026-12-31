@@ -1,4 +1,5 @@
 import type { AnalysisResult, ApiErrorResponse, ApiStatusResponse } from '../types';
+import type { OutputLanguagePreference } from './languages';
 
 export class AnalysisApiError extends Error {
   code: ApiErrorResponse['code'];
@@ -29,7 +30,8 @@ export async function fetchApiStatus(): Promise<ApiStatusResponse> {
 
 export async function runRequestAnalysis(
   requestText: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  outputLanguage: OutputLanguagePreference = 'auto'
 ): Promise<AnalysisResult> {
   let response: Response;
   try {
@@ -39,7 +41,7 @@ export async function runRequestAnalysis(
         'Content-Type': 'application/json',
         Accept: 'application/json',
       },
-      body: JSON.stringify({ requestText }),
+      body: JSON.stringify({ requestText, outputLanguage }),
       signal,
     });
   } catch (error) {

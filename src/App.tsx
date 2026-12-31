@@ -6,6 +6,7 @@ import {
   FileCheck2,
   FileText,
   FolderOpen,
+  HardDrive,
   HelpCircle,
   ListChecks,
   Menu,
@@ -25,6 +26,7 @@ import type {
   WorkspaceSection,
 } from './types';
 import { AnalysisApiError, fetchApiStatus, runRequestAnalysis } from './lib/api';
+import type { OutputLanguagePreference } from './lib/languages';
 import {
   generateDraftId,
   loadActiveSession,
@@ -41,23 +43,74 @@ import { QuestionsView } from './components/QuestionsView';
 import { ProjectBriefView } from './components/ProjectBriefView';
 import { DeliverablesView } from './components/DeliverablesView';
 import { DraftsView } from './components/DraftsView';
+import { ECOMMERCE_DEMO_ANALYSIS, ECOMMERCE_DEMO_REQUEST } from './lib/demoData';
+import { Sparkles } from 'lucide-react';
 
 interface NavItem {
   id: WorkspaceSection;
   label: string;
   icon: ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
+  group: 'start' | 'clarify' | 'output' | 'library';
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { id: 'home', label: 'New Analysis', icon: PlusCircle },
-  { id: 'original', label: 'Original Request', icon: FileText },
-  { id: 'requirements', label: 'Requirement Analysis', icon: ListChecks },
-  { id: 'ambiguities', label: 'Ambiguity Detection', icon: AlertCircle },
-  { id: 'questions', label: 'Clarification Questions', icon: HelpCircle },
-  { id: 'brief', label: 'Project Brief', icon: FileCheck2 },
-  { id: 'deliverables', label: 'Deliverables Checklist', icon: CheckSquare },
-  { id: 'drafts', label: 'Saved Drafts', icon: FolderOpen },
+  { id: 'home', label: 'New Analysis', icon: PlusCircle, group: 'start' },
+  { id: 'original', label: 'Original Request', icon: FileText, group: 'start' },
+  { id: 'requirements', label: 'Requirement Analysis', icon: ListChecks, group: 'clarify' },
+  { id: 'ambiguities', label: 'Ambiguity Detection', icon: AlertCircle, group: 'clarify' },
+  { id: 'questions', label: 'Clarification Questions', icon: HelpCircle, group: 'clarify' },
+  { id: 'brief', label: 'Project Brief', icon: FileCheck2, group: 'output' },
+  { id: 'deliverables', label: 'Deliverables Checklist', icon: CheckSquare, group: 'output' },
+  { id: 'drafts', label: 'Saved Drafts', icon: FolderOpen, group: 'library' },
 ];
+
+const NAV_GROUPS: Array<{ id: NavItem['group']; label: string }> = [
+  { id: 'start', label: 'Source' },
+  { id: 'clarify', label: 'Review & Clarify' },
+  { id: 'output', label: 'Specification' },
+  { id: 'library', label: 'Library' },
+];
+
+function BrandMark() {
+  return (
+    <svg
+      width="30"
+      height="30"
+      viewBox="0 0 32 32"
+      fill="none"
+      aria-hidden="true"
+      className="shrink-0"
+    >
+      <defs>
+        <linearGradient id="br-mark-bg" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#4F46E5" />
+          <stop offset="55%" stopColor="#6366F1" />
+          <stop offset="100%" stopColor="#0D9488" />
+        </linearGradient>
+      </defs>
+      <rect width="32" height="32" rx="8.5" fill="url(#br-mark-bg)" />
+      <rect
+        x="0.75"
+        y="0.75"
+        width="30.5"
+        height="30.5"
+        rx="7.75"
+        stroke="rgba(255,255,255,0.22)"
+        strokeWidth="1"
+      />
+      <path d="M8.5 9.5H18" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" />
+      <path d="M8.5 14.5H23.5" stroke="#E0E7FF" strokeWidth="2" strokeLinecap="round" strokeOpacity="0.9" />
+      <path d="M8.5 19.5H14.5" stroke="#C7D2FE" strokeWidth="2" strokeLinecap="round" strokeOpacity="0.78" />
+      <path
+        d="M17.5 21.2L20 23.7L24.8 18.2"
+        stroke="#99F6E4"
+        strokeWidth="2.3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
 
 export default function App() {
   const [activeSection, setActiveSection] = useState<WorkspaceSection>('home');
@@ -73,10 +126,12 @@ export default function App() {
   const [activeDraftId, setActiveDraftId] = useState<string | null>(null);
   const [draftTitle, setDraftTitle] = useState('');
   const [originalRequest, setOriginalRequest] = useState('');
+  const [outputLanguage, setOutputLanguage] = useState<OutputLanguagePreference>('auto');
   const [analysis, setAnalysis] = useState<AnalysisResult | null>(null);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
 
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [isDemoMode, setIsDemoMode] = useState(false);
   const [analysisError, setAnalysisError] = useState<ApiErrorResponse | null>(null);
   const [saveFeedback, setSaveFeedback] = useState<string | null>(null);
 
@@ -98,6 +153,7 @@ export default function App() {
       setActiveDraftId(session.activeDraftId);
       setDraftTitle(session.draftTitle);
       setOriginalRequest(session.originalRequest);
+      setOutputLanguage(session.outputLanguagePreference ?? 'auto');
       setAnalysis(session.analysis);
       setHasUnsavedChanges(session.hasUnsavedChanges);
     }
@@ -131,10 +187,11 @@ export default function App() {
       activeDraftId,
       draftTitle,
       originalRequest,
+      outputLanguagePreference: outputLanguage,
       analysis,
       hasUnsavedChanges,
     });
-  }, [activeDraftId, draftTitle, originalRequest, analysis, hasUnsavedChanges]);
+  }, [activeDraftId, draftTitle, originalRequest, outputLanguage, analysis, hasUnsavedChanges]);
 
   // Close mobile drawer on Escape
   useEffect(() => {
@@ -173,6 +230,27 @@ export default function App() {
   function navigateTo(section: WorkspaceSection) {
     setActiveSection(section);
     setMobileMenuOpen(false);
+  }
+
+  function handleExploreDemo() {
+    setIsDemoMode(true);
+    setOriginalRequest(ECOMMERCE_DEMO_REQUEST);
+    setAnalysis(ECOMMERCE_DEMO_ANALYSIS);
+    setDraftTitle(ECOMMERCE_DEMO_ANALYSIS.suggestedTitle);
+    setHasUnsavedChanges(false);
+    setAnalysisError(null);
+    setActiveSection('requirements');
+    flashSaveFeedback('Demo Mode loaded');
+  }
+
+  function handleExitDemoMode() {
+    setIsDemoMode(false);
+    setOriginalRequest('');
+    setAnalysis(null);
+    setDraftTitle('');
+    setHasUnsavedChanges(false);
+    setAnalysisError(null);
+    setActiveSection('home');
   }
 
   function handleNavKeyDown(index: number, event: KeyboardEvent<HTMLButtonElement>) {
@@ -216,7 +294,8 @@ export default function App() {
     abortControllerRef.current = controller;
 
     try {
-      const result = await runRequestAnalysis(trimmed, controller.signal);
+      setIsDemoMode(false);
+      const result = await runRequestAnalysis(trimmed, controller.signal, outputLanguage);
       setAnalysis(result);
       setActiveDraftId(null);
       setDraftTitle(result.suggestedTitle);
@@ -292,7 +371,7 @@ export default function App() {
   }
 
   function handleSaveDraft() {
-    if (!analysis) return;
+    if (!analysis || isDemoMode) return;
     const now = new Date().toISOString();
     const resolvedTitle = draftTitle.trim() || analysis.suggestedTitle || 'Untitled Project Brief';
 
@@ -307,6 +386,7 @@ export default function App() {
               title: resolvedTitle,
               originalRequest,
               analysis,
+              outputLanguagePreference: outputLanguage,
               updatedAt: now,
             }
           : draft
@@ -318,6 +398,7 @@ export default function App() {
         title: resolvedTitle,
         originalRequest,
         analysis,
+        outputLanguagePreference: outputLanguage,
         createdAt: now,
         updatedAt: now,
       };
@@ -341,9 +422,13 @@ export default function App() {
   }
 
   function handleOpenDraft(draft: DraftRecord) {
+    setIsDemoMode(false);
     setActiveDraftId(draft.id);
     setDraftTitle(draft.title);
     setOriginalRequest(draft.originalRequest);
+    setOutputLanguage(
+      draft.outputLanguagePreference ?? draft.analysis.requestedOutputLanguage ?? 'auto'
+    );
     setAnalysis(draft.analysis);
     setHasUnsavedChanges(false);
     setAnalysisError(null);
@@ -397,92 +482,118 @@ export default function App() {
     return null;
   }
 
-  const currentNavLabel =
-    NAV_ITEMS.find((item) => item.id === activeSection)?.label ?? 'New Analysis';
+  const currentNavItem = NAV_ITEMS.find((item) => item.id === activeSection) ?? NAV_ITEMS[0];
+  const currentGroupLabel =
+    NAV_GROUPS.find((g) => g.id === currentNavItem.group)?.label ?? 'Source';
 
   const sidebarContent = (
-    <div className="flex flex-col h-full">
-      <div className="h-14 px-5 flex items-center justify-between border-b border-slate-200 shrink-0">
+    <div className="on-dark flex flex-col h-full bg-[#0b1120] text-slate-200 select-none">
+      <div className="h-15 px-5 flex items-center justify-between border-b border-white/[0.08] shrink-0">
         <button
           type="button"
           onClick={() => navigateTo('home')}
-          className="font-semibold text-[17px] tracking-tight text-slate-900 whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-2.5 text-[17.5px] font-bold tracking-[-0.025em] text-white whitespace-nowrap shrink-0 rounded-lg transition-opacity hover:opacity-90"
           style={{ fontFamily: 'var(--font-display)' }}
         >
-          BriefReady
+          <BrandMark />
+          <span>BriefReady</span>
         </button>
         <button
           type="button"
           onClick={() => setMobileMenuOpen(false)}
           aria-label="Close navigation menu"
-          className="lg:hidden p-1.5 rounded-md text-slate-500 hover:text-slate-900 hover:bg-slate-100"
+          className="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition-colors"
         >
           <X className="w-5 h-5" aria-hidden="true" />
         </button>
       </div>
 
-      <nav aria-label="Workspace sections" className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
-        {NAV_ITEMS.map((item, idx) => {
-          const Icon = item.icon;
-          const isActive = activeSection === item.id;
-          const count = renderNavCount(item.id);
-
+      <nav aria-label="Workspace sections" className="flex-1 overflow-y-auto px-3 py-5 space-y-6 overscroll-contain" style={{ WebkitOverflowScrolling: 'touch' }}>
+        {NAV_GROUPS.map((group) => {
+          const groupItems = NAV_ITEMS.filter((item) => item.group === group.id);
           return (
-            <button
-              key={item.id}
-              ref={(el) => {
-                navButtonRefs.current[idx] = el;
-              }}
-              type="button"
-              onClick={() => navigateTo(item.id)}
-              onKeyDown={(e) => handleNavKeyDown(idx, e)}
-              aria-current={isActive ? 'page' : undefined}
-              className={`w-full flex items-center justify-between gap-2 px-3 py-2 text-sm rounded-md transition-colors text-left whitespace-nowrap ${
-                isActive
-                  ? 'bg-blue-50 text-blue-800 font-semibold'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 font-medium'
-              }`}
-            >
-              <span className="flex items-center gap-2.5 min-w-0">
-                <Icon
-                  className={`w-4 h-4 shrink-0 ${
-                    isActive ? 'text-blue-700' : 'text-slate-400'
-                  }`}
-                  aria-hidden={true}
-                />
-                <span className="truncate">{item.label}</span>
-              </span>
-              {count !== null && (
-                <span
-                  className={`text-xs tabular-nums shrink-0 ${
-                    isActive ? 'text-blue-700' : 'text-slate-500'
-                  }`}
-                >
-                  {count}
-                </span>
-              )}
-            </button>
+            <div key={group.id} className="space-y-1">
+              <p className="px-3 pb-1.5 text-[11px] font-semibold tracking-[0.04em] text-slate-400/90">
+                {group.label}
+              </p>
+              {groupItems.map((item) => {
+                const idx = NAV_ITEMS.findIndex((nav) => nav.id === item.id);
+                const Icon = item.icon;
+                const isActive = activeSection === item.id;
+                const count = renderNavCount(item.id);
+
+                return (
+                  <button
+                    key={item.id}
+                    ref={(el) => {
+                      navButtonRefs.current[idx] = el;
+                    }}
+                    type="button"
+                    onClick={() => navigateTo(item.id)}
+                    onKeyDown={(e) => handleNavKeyDown(idx, e)}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={`w-full flex items-center justify-between gap-2 px-3 py-2 text-[13.5px] rounded-lg transition-all duration-150 text-left whitespace-nowrap ${
+                      isActive
+                        ? 'bg-gradient-to-r from-indigo-500/22 via-indigo-500/14 to-teal-500/12 text-white font-semibold shadow-[inset_0_0_0_1px_rgba(165,180,252,0.28)]'
+                        : 'text-slate-300/85 hover:text-white hover:bg-white/[0.06] font-medium'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <Icon
+                        className={`w-4 h-4 shrink-0 transition-colors ${
+                          isActive ? 'text-teal-300' : 'text-slate-400'
+                        }`}
+                        aria-hidden={true}
+                      />
+                      <span className="truncate">{item.label}</span>
+                    </span>
+                    {count !== null && (
+                      <span
+                        className={`text-xs font-mono tabular-nums shrink-0 ${
+                          isActive ? 'text-teal-200 font-semibold' : 'text-slate-400'
+                        }`}
+                      >
+                        {count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
           );
         })}
       </nav>
 
-      <div className="px-5 py-4 border-t border-slate-200 text-xs text-slate-500 leading-relaxed shrink-0">
-        Drafts stay in this browser (Local Storage) and are not synced across devices.
+      <div className="px-4 py-4 border-t border-white/[0.08] bg-[#080d19]/75 shrink-0 space-y-2.5">
+        {analysis && draftTitle.trim() && (
+          <button
+            type="button"
+            onClick={() => navigateTo('brief')}
+            className="w-full text-left rounded-lg px-3 py-2 bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] transition-colors"
+          >
+            <p className="text-[11px] font-medium text-teal-300/90">Active workspace</p>
+            <p className="text-xs font-semibold text-white truncate mt-0.5">{draftTitle}</p>
+          </button>
+        )}
+        <div className="flex items-start gap-2.5 text-[11.5px] text-slate-400 leading-relaxed px-1">
+          <HardDrive className="w-3.5 h-3.5 text-slate-500 shrink-0 mt-0.5" aria-hidden="true" />
+          <p>Saved locally in this browser. Not synced across devices.</p>
+        </div>
       </div>
     </div>
   );
 
   return (
-    <div className="min-h-screen flex bg-slate-50 text-slate-900">
+    <div className="min-h-screen flex bg-[#f5f6fa] text-slate-900">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:rounded-md focus:bg-blue-700 focus:text-white focus:text-sm focus:font-medium"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:rounded-lg focus:bg-indigo-700 focus:text-white focus:text-sm focus:font-medium"
       >
         Skip to main content
       </a>
 
-      {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 lg:sticky lg:top-0 lg:h-screen bg-white border-r border-slate-200">
+      {/* Deep Navy Architectural Sidebar */}
+      <aside className="hidden lg:flex lg:flex-col lg:w-68 lg:shrink-0 lg:sticky lg:top-0 lg:h-screen bg-[#0b1120] border-r border-slate-900 overscroll-contain" style={{ WebkitOverflowScrolling: 'touch' }}>
         {sidebarContent}
       </aside>
 
@@ -490,7 +601,7 @@ export default function App() {
       {mobileMenuOpen && (
         <div className="fixed inset-0 z-40 lg:hidden flex">
           <div
-            className="fixed inset-0 bg-slate-900/40"
+            className="fixed inset-0 bg-slate-950/60 transition-opacity"
             onClick={() => setMobileMenuOpen(false)}
             aria-hidden="true"
           />
@@ -498,7 +609,7 @@ export default function App() {
             role="dialog"
             aria-modal="true"
             aria-label="Navigation menu"
-            className="relative z-50 w-72 max-w-[85vw] bg-white h-full border-r border-slate-200"
+            className="relative z-50 w-72 max-w-[85vw] bg-[#0b1120] h-full border-r border-white/10 shadow-2xl"
           >
             {sidebarContent}
           </aside>
@@ -507,24 +618,28 @@ export default function App() {
 
       {/* Main Column */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="sticky top-0 z-20 h-14 bg-white border-b border-slate-200 px-4 md:px-6 flex items-center justify-between gap-4">
+        <header className="sticky top-0 z-20 h-15 bg-white border-b border-slate-200/90 px-4 md:px-8 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open navigation menu"
-              className="lg:hidden p-1.5 rounded-md text-slate-600 hover:text-slate-900 hover:bg-slate-100 shrink-0"
+              className="lg:hidden p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 shrink-0 transition-colors"
             >
               <Menu className="w-5 h-5" aria-hidden="true" />
             </button>
             <div className="flex items-center gap-2 text-sm min-w-0">
+              <span className="hidden sm:inline text-slate-500 font-medium whitespace-nowrap shrink-0">
+                {currentGroupLabel}
+              </span>
+              <span aria-hidden="true" className="hidden sm:inline text-slate-300 shrink-0">/</span>
               <span className="font-semibold text-slate-900 whitespace-nowrap shrink-0">
-                {currentNavLabel}
+                {currentNavItem.label}
               </span>
               {analysis && draftTitle.trim() && activeSection !== 'home' && activeSection !== 'drafts' && (
                 <>
-                  <span aria-hidden="true" className="text-slate-300">/</span>
-                  <span className="text-slate-600 truncate max-w-[200px] sm:max-w-[320px]">
+                  <span aria-hidden="true" className="hidden md:inline text-slate-300 shrink-0">·</span>
+                  <span className="hidden md:inline text-slate-500 truncate max-w-[260px] lg:max-w-[380px]">
                     {draftTitle}
                   </span>
                 </>
@@ -533,28 +648,49 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-3 shrink-0">
+            {isDemoMode && (
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-800 text-xs font-semibold whitespace-nowrap shadow-sm">
+                <Sparkles className="w-3.5 h-3.5 text-indigo-600 shrink-0" aria-hidden="true" />
+                <span>DEMO MODE</span>
+                <span className="hidden sm:inline font-normal text-indigo-700/90">
+                  (Preloaded example)
+                </span>
+                <button
+                  type="button"
+                  onClick={handleExitDemoMode}
+                  className="ml-1.5 text-xs text-indigo-900 hover:text-red-700 underline underline-offset-2 font-medium"
+                >
+                  Exit
+                </button>
+              </div>
+            )}
             {saveFeedback && (
               <span
                 role="status"
                 aria-live="polite"
-                className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-800 whitespace-nowrap"
               >
-                <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                <Check className="w-3.5 h-3.5 text-teal-700" aria-hidden="true" />
                 <span>{saveFeedback}</span>
               </span>
             )}
             {!saveFeedback && analysis && hasUnsavedChanges && (
-              <span className="hidden sm:inline text-xs text-slate-500 whitespace-nowrap">
+              <span className="hidden sm:inline text-xs font-medium text-amber-800 whitespace-nowrap">
                 Unsaved edits
               </span>
             )}
-            {analysis && (
+            {!saveFeedback && analysis && !hasUnsavedChanges && activeDraftId && !isDemoMode && (
+              <span className="hidden sm:inline text-xs text-slate-500 whitespace-nowrap">
+                Saved locally
+              </span>
+            )}
+            {analysis && !isDemoMode && (
               <button
                 type="button"
                 onClick={handleSaveDraft}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-md border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
+                className="btn-secondary inline-flex items-center gap-1.5 px-3.5 py-1.5 text-sm font-medium whitespace-nowrap shrink-0"
               >
-                <Save className="w-4 h-4" aria-hidden="true" />
+                <Save className="w-4 h-4 text-slate-500" aria-hidden="true" />
                 <span>{activeDraftId ? 'Update draft' : 'Save draft'}</span>
               </button>
             )}
@@ -566,6 +702,8 @@ export default function App() {
             <HomeView
               requestText={originalRequest}
               onChangeRequestText={setOriginalRequest}
+              outputLanguage={outputLanguage}
+              onChangeOutputLanguage={setOutputLanguage}
               onAnalyze={handleAnalyze}
               onCancel={handleCancelAnalysis}
               onClearRequest={handleClearRequest}
@@ -575,7 +713,9 @@ export default function App() {
               minInputChars={minInputChars}
               maxInputChars={maxInputChars}
               hasExistingAnalysis={Boolean(analysis)}
+              isDemoMode={isDemoMode}
               onOpenResults={() => navigateTo('requirements')}
+              onExploreDemo={handleExploreDemo}
               analysis={analysis}
             />
           )}
@@ -619,6 +759,7 @@ export default function App() {
           {activeSection === 'brief' && (
             <ProjectBriefView
               title={draftTitle}
+              originalRequest={originalRequest}
               onChangeTitle={(next) => {
                 setDraftTitle(next);
                 setHasUnsavedChanges(true);
