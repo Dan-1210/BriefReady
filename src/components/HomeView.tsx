@@ -118,7 +118,7 @@ export function HomeView({
       <section className="on-dark masthead-surface relative overflow-hidden">
         <div className="spectrum-rule" aria-hidden="true" />
         <div className="hero-grid-pattern">
-          <div className="max-w-6xl mx-auto px-5 pt-7 pb-14 md:px-10 md:pt-8 md:pb-16 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+          <div className="max-w-6xl mx-auto px-5 pt-7 pb-16 md:px-10 md:pt-8 md:pb-20 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
             <div className="lg:col-span-7 space-y-4">
               <p className="text-xs font-semibold tracking-[0.08em] text-teal-300">
                 Requirement clarification workspace
@@ -159,7 +159,7 @@ export function HomeView({
       </section>
 
       {/* Main workspace column overlapping hero edge */}
-      <div className="max-w-6xl mx-auto px-5 md:px-10 -mt-16 md:-mt-22 pb-14 space-y-10 relative z-10">
+      <div className="max-w-6xl mx-auto px-5 md:px-10 -mt-8 md:-mt-10 pb-14 space-y-10 relative z-10">
         {apiConfigured === false && (
           <div
             role="alert"
