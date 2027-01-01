@@ -127,21 +127,6 @@ BriefReady never fabricates placeholder analysis results when an error occurs.
 - All pasted text and AI outputs are rendered strictly as React text nodes (no raw HTML injection).
 - Express sets `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, disables `x-powered-by`, and caps JSON bodies at `100kb`.
 
-## Vercel Deployment Instructions
-
-This repository includes `vercel.json` and serverless handlers in `api/status.ts` and `api/analyze.ts`.
-
-1. Push the repository to GitHub.
-2. Import the repository into Vercel.
-3. Confirm build settings:
-   - Framework Preset: `Vite`
-   - Build Command: `npm run build`
-   - Output Directory: `dist`
-4. Add `GEMINI_API_KEY` under **Project Settings → Environment Variables**.
-5. Deploy.
-
-> Note: Vercel deployment has **not** been executed yet. Test `/api/status` and `/api/analyze` after deploying to confirm your serverless runtime resolves relative `.ts` imports cleanly.
-
 ## Known Limitations
 
 - **Browser Local Storage only:** Saved drafts and workspace edits live solely in the current browser and are not synchronised across devices or browsers. Clearing site data permanently removes drafts.
