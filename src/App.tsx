@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ComponentType, type KeyboardEvent } from 'react';
+import { Analytics } from '@vercel/analytics/react';
 import {
   AlertCircle,
   Check,
@@ -600,6 +601,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex bg-[#f5f6fa] text-slate-900">
+      <Analytics />
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:rounded-lg focus:bg-indigo-700 focus:text-white focus:text-sm focus:font-medium"
